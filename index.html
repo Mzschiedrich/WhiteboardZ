@@ -13,6 +13,8 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-512.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
 <style>
 :root{
   --bg:#e9edf5;
@@ -345,7 +347,7 @@ body.nosb #side{display:none}
     <button id="mm" title="Projekt-Menü"></button>
   </div>
   <div id="tree"></div>
-  <input type="file" id="fi" multiple hidden>
+  <input type="file" id="fi" accept="image/*,.pdf,application/pdf,.txt,.md,.csv,.json" multiple hidden>
 </aside>
 
 <section id="main">
@@ -369,7 +371,7 @@ body.nosb #side{display:none}
   </div>
   <div id="wrap">
     <div id="pages"></div>
-    <div id="empty"><div>Lege links eine Seite an oder importiere Dateien<br>(Bilder, Text, Markdown, CSV oder ein Backup).</div></div>
+    <div id="empty"><div>Lege links eine Seite an oder importiere Dateien<br>(Bilder, PDF, Text, Markdown, CSV oder ein Backup).</div></div>
   </div>
 </section>
 
@@ -780,9 +782,33 @@ $('#title').oninput=e=>{const p=cur();if(p){p.name=e.target.value||'Ohne Titel';
 $('#aT').onclick=()=>addItem({id:uid(),kind:'text',...pos(),w:240,h:120,text:'Notiz …'});
 $('#aI').onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>readImg(f.files[0],src=>addItem({id:uid(),kind:'img',...pos(),w:320,h:240,src}));f.click()};
 function readImg(f,cb){const r=new FileReader();r.onload=()=>cb(r.result);r.readAsDataURL(f)}
+async function importPdf(f,par){
+  if(!window.pdfjsLib){toast('PDF-Bibliothek konnte nicht geladen werden (Internet prüfen)');return null}
+  toast('PDF wird geladen …');
+  const buf=await f.arrayBuffer();
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+  let last=null;
+  const baseName=f.name.replace(/\.pdf$/i,'');
+  for(let i=1;i<=pdf.numPages;i++){
+    const page=await pdf.getPage(i);
+    const vp=page.getViewport({scale:1.6});
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.round(vp.width);canvas.height=Math.round(vp.height);
+    await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+    const src=canvas.toDataURL('image/png');
+    const title=pdf.numPages>1?`${baseName} – S. ${i}`:baseName;
+    const n=add('page',title,par,{cfg:{pat:'none',sz:16,w:Math.max(1240,canvas.width+80),h:Math.max(1240,canvas.height+80)}});
+    n.items.push({id:uid(),kind:'img',x:40,y:40,w:canvas.width,h:canvas.height,src});
+    last=n;
+  }
+  return last;
+}
 $('#fi').onchange=async e=>{const par=target();let last;
   for(const f of e.target.files){
-    if(f.type.startsWith('image/')){await new Promise(ok=>readImg(f,src=>{const n=add('page',f.name,par);n.items.push({id:uid(),kind:'img',x:60,y:60,w:480,h:360,src});last=n;ok()}))}
+    if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){
+      try{const p=await importPdf(f,par);if(p)last=p}catch(err){toast('Fehler beim Laden der PDF')}
+    }
+    else if(f.type.startsWith('image/')){await new Promise(ok=>readImg(f,src=>{const n=add('page',f.name,par);n.items.push({id:uid(),kind:'img',x:60,y:60,w:480,h:360,src});last=n;ok()}))}
     else{const t=await f.text();let j=null;if(/\.json$/i.test(f.name)){try{j=JSON.parse(t)}catch(x){}}
       if(j&&j.wb&&Array.isArray(j.nodes)){const m={};j.nodes.forEach(n=>m[n.id]=uid());
         j.nodes.forEach(n=>{S.nodes.push({...n,id:m[n.id],parent:m[n.parent]||par});});last=S.nodes.find(n=>n.type=='page')||last}
