@@ -449,7 +449,7 @@ body.nosb #side{display:none}
   <small>Rastergröße</small>
   <div class="g"><button data-sz="10">Fein</button><button data-sz="16">Mittel</button><button data-sz="24">Groß</button></div>
   <small>Seitenformat</small>
-  <div class="g"><button data-fm="3000x2000">Weit</button><button data-fm="1240x1754">A4 hoch</button><button data-fm="1754x1240">A4 quer</button><button data-fm="5000x4000">Riesig</button></div>
+  <div class="g"><button data-fm="1240x1754">A4 hoch</button><button data-fm="3000x2000">Weit</button><button data-fm="1754x1240">A4 quer</button><button data-fm="5000x4000">Riesig</button></div>
 </div>
 <div id="toast"></div>
 
@@ -553,7 +553,7 @@ function tree(){
 }
 
 // --- Alle Seiten untereinander anzeigen ---
-const CFG={pat:'grid',sz:16,w:3000,h:2000},cfg=p=>({...CFG,...(p&&p.cfg||{})});
+const CFG={pat:'grid',sz:16,w:1240,h:1754},cfg=p=>({...CFG,...(p&&p.cfg||{})});
 let boardMap=new Map(); // pageId -> {wrap, sizer, board, ink, headTitle}
 
 function allVisiblePages(){
@@ -988,7 +988,7 @@ function newPageDlg(){const cp=cur(),c={...cfg(cp&&cp.type=='page'?cp:null)},par
   const G=(k,l)=>`<div class="g" data-k="${k}">`+l.map(([v,t])=>`<button data-v="${v}" title="${t}">${ico((k=='sz'||k=='fm'?k:'')+v)}</button>`).join('')+'</div>';
   const o=document.createElement('div');o.id='ov';
   o.innerHTML='<div><b>Neue Seite</b><input id="npn" aria-label="Name"><small>Muster</small>'+G('pat',[['grid','Kariert'],['lined','Liniert'],['dots','Gepunktet'],['none','Blanko']])
-   +'<small>Rastergröße</small>'+G('sz',[[10,'Fein'],[16,'Mittel'],[24,'Groß']])+'<small>Seitenformat</small>'+G('fm',[['3000x2000','Weit'],['1240x1754','A4 hoch'],['1754x1240','A4 quer'],['5000x4000','Riesig']])
+   +'<small>Rastergröße</small>'+G('sz',[[10,'Fein'],[16,'Mittel'],[24,'Groß']])+'<small>Seitenformat</small>'+G('fm',[['1240x1754','A4 hoch'],['3000x2000','Weit'],['1754x1240','A4 quer'],['5000x4000','Riesig']])
    +'<div class="g"><button class="un">Standard</button><button class="ok" title="Erstellen">'+ico('check')+'</button><button class="no" title="Abbrechen">'+ico('close')+'</button></div></div>';
   o.querySelector('#npn').value='Seite '+(S.nodes.filter(n=>n.parent==par&&n.type=='page').length+1);
   const val=k=>k=='fm'?c.w+'x'+c.h:c[k],ref=()=>o.querySelectorAll('[data-k] button').forEach(b=>b.classList.toggle('on',String(val(b.parentNode.dataset.k))==b.dataset.v));
