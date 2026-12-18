@@ -820,7 +820,13 @@ async function importPdf(f,par){
     ctx.fillRect(0,0,canvas.width,canvas.height);
     await page.render({canvasContext:ctx,viewport:vp}).promise;
     const src=canvas.toDataURL('image/png');
-    const title=pdf.numPages>1?`${baseName} – Seite ${i}`:baseName;
+    let title;
+    if(i===1){
+      const existing=new Set(S.nodes.filter(x=>x.type=='page'&&x.parent==par).map(x=>x.name));
+      title=existing.has(baseName)?String(existing.size+1):baseName;
+    }else{
+      title=String(i);
+    }
     const n=add('page',title,par,{cfg:{pat:'none',sz:16,w:Math.max(1240,canvas.width+80),h:Math.max(1240,canvas.height+80)}});
     n.items.push({id:uid(),kind:'img',x:40,y:40,w:canvas.width,h:canvas.height,src,locked:true});
     if(!first)first=n;
