@@ -684,8 +684,12 @@ function show(scrollToCur=false){
 
     const sizer=document.createElement('div');sizer.className='sizer';
     const b=document.createElement('div');b.className='board'+(tool=='sel'?'':tool=='shape'?' pen':' '+tool);
+    const c0=cfg(pg);
     const ink=document.createElementNS('http://www.w3.org/2000/svg','svg');
     ink.setAttribute('class','ink');
+    ink.setAttribute('viewBox',`0 0 ${c0.w} ${c0.h}`);
+    ink.setAttribute('width',c0.w);
+    ink.setAttribute('height',c0.h);
     b.appendChild(ink);
     sizer.appendChild(b);
     wrap.appendChild(head);
@@ -709,6 +713,8 @@ function show(scrollToCur=false){
     pg.strokes.forEach(s=>ink.appendChild(mkS(s,pg)));
 
     b.addEventListener('pointerdown',()=>{if(S.cur!==pg.id)setActivePage(pg.id,false)},true);
+    b.addEventListener('touchstart',e=>{if((tool=='pen'||tool=='shape'||tool=='era')&&e.touches.length===1&&e.cancelable)e.preventDefault()},{passive:false});
+    b.addEventListener('touchmove',e=>{if((tool=='pen'||tool=='shape')&&e.touches.length===1&&e.cancelable)e.preventDefault()},{passive:false});
     ink.onpointerdown=e=>startDraw(e,pg,ink);
     b.ondragover=e=>e.preventDefault();
     b.ondrop=e=>{
@@ -732,6 +738,8 @@ function applyBoardCfg(pg,b,sizer){
   b.style.backgroundImage=c.pat=='grid'?`linear-gradient(${L} 1px,transparent 1px),linear-gradient(90deg,${L} 1px,transparent 1px)`:c.pat=='lined'?`linear-gradient(${L} 1px,transparent 1px)`:c.pat=='dots'?'radial-gradient(#9fb0c4 1.3px,transparent 1.7px)':'none';
   b.style.transform=`scale(${Z})`;
   sizer.style.width=c.w*Z+'px';sizer.style.height=c.h*Z+'px';
+  const m=boardMap.get(pg.id);
+  if(m&&m.ink){m.ink.setAttribute('viewBox',`0 0 ${c.w} ${c.h}`);m.ink.setAttribute('width',c.w);m.ink.setAttribute('height',c.h)}
 }
 function applyCfgUI(p){
   const c=cfg(p);
@@ -937,47 +945,53 @@ function startDraw(e,pg,ink){
   if(e.cancelable)e.preventDefault();
   e.stopPropagation();
   const pid=e.pointerId;
-  const r=ink.getBoundingClientRect(),P=ev=>[(ev.clientX-r.left)/Z|0,(ev.clientY-r.top)/Z|0];
+  const P=ev=>{const r=ink.getBoundingClientRect();return[(ev.clientX-r.left)/Z,(ev.clientY-r.top)/Z]};
   const shp=tool=='shape',k=shp?SH:PK,E=R.on&&(!shp||k=='line'||k=='arrow')?edge(P(e)):null,sn=q=>E?E(q):q;
-  const a=sn(P(e));if(k=='fueller')a[2]=1;
+  const a=sn(P(e)).map(v=>v|0);if(k=='fueller')a[2]=1;
   const s={t:k,c:cc(),w:+$('#wd').value,d:DS,pts:[a]};let el=mkS(s,pg);ink.appendChild(el);
-  let snapTimer=null,snapped=false,done=false;
+  let snapTimer=null,snapped=false,done=false,rafId=0;
   const clearSnap=()=>{if(snapTimer){clearTimeout(snapTimer);snapTimer=null}};
-  const onMove=m=>{
-    if(m.pointerId!==pid||snapped)return;
-    if(m.cancelable)m.preventDefault();
-    const q=sn(P(m));
+  const renderStroke=()=>{rafId=0;if(done)return;const n=mkS(s,pg);el.replaceWith(n);el=n};
+  const handlePt=(cx,cy,pointerType)=>{
+    if(snapped||done)return;
+    if(pointerType==='touch'&&T.size>=2){finish(false);return}
+    const q=sn(P({clientX:cx,clientY:cy})).map(v=>v|0);
     if(shp)s.pts[1]=q;
     else{
       const l=s.pts[s.pts.length-1];
       const moved=Math.hypot(q[0]-l[0],q[1]-l[1]);
       if(k=='fueller')q[2]=Math.max(.45,Math.min(1.4,.7*l[2]+.3*(1.5-moved/14)));
       s.pts.push(q);
-      if(!E){
-        if(moved>4){
-          clearSnap();
-          snapTimer=setTimeout(()=>{
-            const rec=recognizeShape(s);
-            if(rec){
-              s.t=rec.t;s.pts=rec.pts;snapped=true;
-              const n=mkS(s,pg);el.replaceWith(n);el=n;
-              toast(rec.label+' erkannt');
-              navigator.vibrate&&navigator.vibrate(12);
-            }
-          },420);
-        }
+      if(!E&&moved>4){
+        clearSnap();
+        snapTimer=setTimeout(()=>{
+          const rec=recognizeShape(s);
+          if(rec){
+            s.t=rec.t;s.pts=rec.pts;snapped=true;
+            renderStroke();
+            toast(rec.label+' erkannt');
+            navigator.vibrate&&navigator.vibrate(12);
+          }
+        },420);
       }
     }
-    const n=mkS(s,pg);el.replaceWith(n);el=n;
+    if(!rafId)rafId=requestAnimationFrame(renderStroke);
+  };
+  const onMove=m=>{
+    if(m.pointerId!==pid||snapped)return;
+    if(m.cancelable)m.preventDefault();
+    handlePt(m.clientX,m.clientY,m.pointerType);
   };
   const finish=saveIt=>{
     if(done)return;done=true;
     clearSnap();
+    if(rafId){cancelAnimationFrame(rafId);rafId=0}
     removeEventListener('pointermove',onMove,true);
     removeEventListener('pointerup',onUp,true);
     removeEventListener('pointercancel',onCancel,true);
     cancelDraw=null;
     if(!saveIt||(shp&&s.pts.length<2)){el.remove();return}
+    renderStroke();
     pg.strokes.push(s);save();
   };
   const onUp=u=>{if(u.pointerId===pid)finish(true)};
@@ -1248,7 +1262,7 @@ W.addEventListener('wheel',e=>{
 // Zwei Finger: zoomen und verschieben (nicht auf dem Lineal); ein Finger im Modus „Auswahl“: verschieben
 const T=new Map();let pz=null,pan=null;
 const mp=()=>{const v=[...T.values()];return{mx:(v[0][0]+v[1][0])/2,my:(v[0][1]+v[1][1])/2,d:Math.hypot(v[0][0]-v[1][0],v[0][1]-v[1][1])||1}};
-W.addEventListener('pointerdown',e=>{if(e.pointerType!='touch'||e.target.closest('#rl'))return;T.set(e.pointerId,[e.clientX,e.clientY]);
+W.addEventListener('pointerdown',e=>{if(e.pointerType!='touch'||e.target.closest('#rl'))return;if(e.isPrimary)T.clear();T.set(e.pointerId,[e.clientX,e.clientY]);
   if(T.size>=2){e.stopPropagation();cancelDraw&&cancelDraw();const wr=W.getBoundingClientRect(),m=mp();pz={d:m.d,z:Z,bx:(W.scrollLeft+m.mx-wr.left)/Z,by:(W.scrollTop+m.my-wr.top)/Z};pan=null}
   else if(tool=='sel'&&!e.target.closest('.it'))pan={x:e.clientX,y:e.clientY,sl:W.scrollLeft,st:W.scrollTop}},true);
 W.addEventListener('pointermove',e=>{if(!T.has(e.pointerId))return;T.set(e.pointerId,[e.clientX,e.clientY]);
