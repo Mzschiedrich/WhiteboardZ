@@ -1,4 +1,4 @@
-const CACHE = 'wb-notizbuch-v8';
+const CACHE = 'wb-notizbuch-v9';
 const ASSETS = [
   './',
   './index.html',

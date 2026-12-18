@@ -113,6 +113,21 @@ button:disabled{opacity:.38;cursor:default;transform:none}
 #side button{background:rgba(255,255,255,.05);color:var(--sideT);border-color:transparent;flex:1}
 #side button:hover{background:rgba(255,255,255,.12)}
 #tree{flex:1;overflow:auto;padding:8px 8px}
+#sel-bar{
+  display:none;align-items:center;gap:6px;padding:8px 10px;
+  background:rgba(79,70,229,.18);border-bottom:1px solid rgba(255,255,255,.08);
+  font-size:12.5px;color:var(--sideT);
+}
+#sel-bar.on{display:flex}
+#sel-bar span{flex:1;font-weight:600;white-space:nowrap}
+#sel-bar button{padding:4px 8px;min-height:28px;min-width:28px;font-size:12px;border-radius:8px;flex:none!important}
+#sel-bar button.danger{background:#dc2626!important;color:#fff!important}
+#sel-bar button.danger:hover{background:#b91c1c!important}
+.n .chk{
+  width:16px;height:16px;accent-color:var(--acc);cursor:pointer;flex:none;margin:0;
+  opacity:.85;
+}
+.n.sel{background:rgba(79,70,229,.22)}
 .n{
   display:flex;align-items:center;gap:8px;
   padding:7px 10px;border-radius:10px;cursor:pointer;white-space:nowrap;
@@ -355,6 +370,11 @@ body.nosb #side{display:none}
     <button id="nP" title="Neue Seite"></button>
     <button id="mm" title="Projekt-Menü"></button>
   </div>
+  <div id="sel-bar">
+    <span id="sel-cnt">0 markiert</span>
+    <button id="sel-all" title="Alle Seiten im Ordner markieren / abwählen">Alle</button>
+    <button id="sel-del" class="danger" title="Markierte Seiten löschen"></button>
+  </div>
   <div id="tree"></div>
   <input type="file" id="fi" accept="image/*,.pdf,application/pdf,.txt,.md,.csv,.json" multiple hidden>
 </aside>
@@ -513,7 +533,7 @@ save:'<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/
 const ico=n=>`<svg viewBox="0 0 24 24" class="ic">${IC[n]||''}</svg>`;
 function iconize(sel,attr,pre=''){document.querySelectorAll(sel).forEach(b=>{const t=b.textContent.trim();b.title=t;b.setAttribute('aria-label',t);b.innerHTML=ico(pre+b.dataset[attr])})}
 (function(){
-  $('#logo').innerHTML=ico('edit');
+  $('#logo').innerHTML=ico('edit');$('#sel-del').innerHTML=ico('trash');
   const M={sbt:['menu','Projekte ein/aus'],mm:['more','Projekt-Menü'],nF:['folderplus','Neuer Ordner'],nP:['pageplus','Neue Seite'],tp:['edit','Werkzeuge'],aT:['text','Textfeld'],aI:['image','Bild oder PDF einfügen'],und:['undo','Schritt zurück'],red:['redo','Schritt vor'],ps_b:['settings','Seiteneinstellungen'],np:['pageplus','Neue Seite anfügen'],zo:['minus','Verkleinern'],zi:['plus','Vergrößern'],zf:['fit','Ganze Seite anzeigen'],inst:['download','Als App installieren']};
   for(const id in M){const b=$('#'+id);b.innerHTML=ico(M[id][0]);b.title=M[id][1];b.setAttribute('aria-label',M[id][1])}
   $('#pt').innerHTML=ico('chevd');
@@ -529,12 +549,51 @@ function iconize(sel,attr,pre=''){document.querySelectorAll(sel).forEach(b=>{con
 // --- Baum ---
 function target(){const c=cur();return c?(c.type=='folder'?c.id:c.parent):null}
 function add(type,name,parent,extra){const n={id:uid(),type,name,parent:parent||null,open:true,...(type=='page'?{items:[],strokes:[]}:{}),...extra};S.nodes.push(n);return n}
+const SEL=new Set();
+function updateSelBar(){
+  [...SEL].forEach(id=>{if(!node(id))SEL.delete(id)});
+  const bar=$('#sel-bar'),cnt=$('#sel-cnt');
+  if(!bar)return;
+  bar.classList.toggle('on',SEL.size>0);
+  cnt.textContent=`${SEL.size} markiert`;
+}
+function delSelected(){
+  if(!SEL.size)return;
+  const n=SEL.size;
+  if(!confirm(`${n} markierte Seite(n) wirklich löschen?`))return;
+  S.nodes=S.nodes.filter(x=>!SEL.has(x.id));
+  SEL.clear();
+  if(!node(S.cur))S.cur=(S.nodes.find(x=>x.type=='page')||{}).id||null;
+  save();tree();show();updateSelBar();
+  toast(`${n} Seite(n) gelöscht`);
+}
+$('#sel-del').onclick=delSelected;
+$('#sel-all').onclick=()=>{
+  const par=target();
+  const pages=S.nodes.filter(x=>x.type=='page'&&x.parent==par);
+  if(!pages.length)return;
+  const allSel=pages.every(p=>SEL.has(p.id));
+  pages.forEach(p=>{if(allSel)SEL.delete(p.id);else SEL.add(p.id)});
+  tree();updateSelBar();
+};
 function tree(){
   const el=$('#tree');el.innerHTML='';
   const walk=(p,d)=>S.nodes.filter(n=>n.parent==p).sort((a,b)=>(a.type=='folder'?0:1)-(b.type=='folder'?0:1)).forEach(n=>{
-    const r=document.createElement('div');r.className='n'+(n.id==S.cur?' cur':'');r.style.paddingLeft=8+d*16+'px';r.draggable=true;
-    r.innerHTML=`<span class="ch ${n.open?'o':''}">${n.type=='folder'?ico('chev'):''}</span>${ico(n.type=='folder'?'folder':'file')}<span class="t"></span><button class="x" title="Menü">${ico('more')}</button>`;
+    const r=document.createElement('div');
+    r.className='n'+(n.id==S.cur?' cur':'')+(SEL.has(n.id)?' sel':'');
+    r.style.paddingLeft=8+d*16+'px';r.draggable=true;
+    const chkHtml=n.type=='page'?`<input type="checkbox" class="chk" ${SEL.has(n.id)?'checked':''} title="Seite markieren">`:'';
+    r.innerHTML=`<span class="ch ${n.open?'o':''}">${n.type=='folder'?ico('chev'):''}</span>${chkHtml}${ico(n.type=='folder'?'folder':'file')}<span class="t"></span><button class="x" title="Menü">${ico('more')}</button>`;
     r.querySelector('.t').textContent=n.name;
+    if(n.type=='page'){
+      const chk=r.querySelector('.chk');
+      chk.onclick=e=>{
+        e.stopPropagation();
+        if(chk.checked)SEL.add(n.id);else SEL.delete(n.id);
+        r.classList.toggle('sel',chk.checked);
+        updateSelBar();
+      };
+    }
     r.onclick=()=>{
       if(n.type=='folder'){n.open=!n.open;S.cur=n.id;save();tree();show()}
       else{B.classList.remove('sbo');S.cur=n.id;save();tree();show(true)}
@@ -550,6 +609,7 @@ function tree(){
   walk(null,0);
   el.ondragover=e=>e.preventDefault();
   el.ondrop=e=>{if(e.target!=el)return;const m=node(e.dataTransfer.getData('text'));if(m){m.parent=null;save();tree();show()}};
+  updateSelBar();
 }
 
 // --- Alle Seiten untereinander anzeigen ---
