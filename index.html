@@ -937,24 +937,13 @@ function startDraw(e,pg,ink){
   if(e.cancelable)e.preventDefault();
   e.stopPropagation();
   const pid=e.pointerId;
-  try{ink.setPointerCapture(pid)}catch(_){}
   const r=ink.getBoundingClientRect(),P=ev=>[(ev.clientX-r.left)/Z|0,(ev.clientY-r.top)/Z|0];
   const shp=tool=='shape',k=shp?SH:PK,E=R.on&&(!shp||k=='line'||k=='arrow')?edge(P(e)):null,sn=q=>E?E(q):q;
   const a=sn(P(e));if(k=='fueller')a[2]=1;
   const s={t:k,c:cc(),w:+$('#wd').value,d:DS,pts:[a]};let el=mkS(s,pg);ink.appendChild(el);
   let snapTimer=null,snapped=false,done=false;
   const clearSnap=()=>{if(snapTimer){clearTimeout(snapTimer);snapTimer=null}};
-  const finish=saveIt=>{
-    if(done)return;done=true;
-    clearSnap();
-    ink.onpointermove=ink.onpointerup=ink.onpointercancel=null;
-    try{ink.releasePointerCapture(pid)}catch(_){}
-    cancelDraw=null;
-    if(!saveIt||(shp&&s.pts.length<2)){el.remove();return}
-    pg.strokes.push(s);save();
-  };
-  cancelDraw=()=>finish(false);
-  ink.onpointermove=m=>{
+  const onMove=m=>{
     if(m.pointerId!==pid||snapped)return;
     if(m.cancelable)m.preventDefault();
     const q=sn(P(m));
@@ -964,7 +953,6 @@ function startDraw(e,pg,ink){
       const moved=Math.hypot(q[0]-l[0],q[1]-l[1]);
       if(k=='fueller')q[2]=Math.max(.45,Math.min(1.4,.7*l[2]+.3*(1.5-moved/14)));
       s.pts.push(q);
-      // Kurz am Ende halten → Form/Parabel automatisch erkennen und glätten
       if(!E){
         if(moved>4){
           clearSnap();
@@ -982,8 +970,22 @@ function startDraw(e,pg,ink){
     }
     const n=mkS(s,pg);el.replaceWith(n);el=n;
   };
-  ink.onpointerup=u=>{if(u.pointerId===pid)finish(true)};
-  ink.onpointercancel=u=>{if(u.pointerId===pid)finish(false)};
+  const finish=saveIt=>{
+    if(done)return;done=true;
+    clearSnap();
+    removeEventListener('pointermove',onMove,true);
+    removeEventListener('pointerup',onUp,true);
+    removeEventListener('pointercancel',onCancel,true);
+    cancelDraw=null;
+    if(!saveIt||(shp&&s.pts.length<2)){el.remove();return}
+    pg.strokes.push(s);save();
+  };
+  const onUp=u=>{if(u.pointerId===pid)finish(true)};
+  const onCancel=u=>{if(u.pointerId===pid)finish(false)};
+  cancelDraw=()=>finish(false);
+  addEventListener('pointermove',onMove,{passive:false,capture:true});
+  addEventListener('pointerup',onUp,true);
+  addEventListener('pointercancel',onCancel,true);
 }
 
 // Lineal
@@ -1255,7 +1257,6 @@ W.addEventListener('pointermove',e=>{if(!T.has(e.pointerId))return;T.set(e.point
 const tu=e=>{T.delete(e.pointerId);if(T.size<2)pz=null;if(!T.size)pan=null};
 W.addEventListener('pointerup',tu,true);W.addEventListener('pointercancel',tu,true);
 const resetTouch=()=>{T.clear();pz=null;pan=null;cancelDraw&&cancelDraw()};
-addEventListener('blur',resetTouch);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetTouch()});
 
 // --- Neue Seite anfügen ---
