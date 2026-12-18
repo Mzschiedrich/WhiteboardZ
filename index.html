@@ -769,6 +769,142 @@ function mkS(s,pg){
   e.onpointerdown=ev=>{if(tool!='era')return;ev.stopPropagation();pg.strokes=pg.strokes.filter(x=>x!==s);e.remove();save()};
   return e;
 }
+// --- Geometrie- & Parabel-Erkennung (Halten zum Einrasten) ---
+function rdp(pts,eps){
+  if(pts.length<3)return pts;
+  const a=pts[0],b=pts[pts.length-1],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;
+  let maxD=0,idx=0;
+  for(let i=1;i<pts.length-1;i++){
+    const d=Math.abs(dy*pts[i][0]-dx*pts[i][1]+b[0]*a[1]-b[1]*a[0])/L;
+    if(d>maxD){maxD=d;idx=i}
+  }
+  if(maxD>eps){
+    const l=rdp(pts.slice(0,idx+1),eps),r=rdp(pts.slice(idx),eps);
+    return l.slice(0,-1).concat(r);
+  }
+  return[a,b];
+}
+function solve3(A,b){
+  const m=A.map((row,i)=>[...row,b[i]]);
+  for(let i=0;i<3;i++){
+    let piv=i;
+    for(let r=i+1;r<3;r++)if(Math.abs(m[r][i])>Math.abs(m[piv][i]))piv=r;
+    [m[i],m[piv]]=[m[piv],m[i]];
+    if(Math.abs(m[i][i])<1e-10)return null;
+    for(let r=i+1;r<3;r++){
+      const f=m[r][i]/m[i][i];
+      for(let c=i;c<4;c++)m[r][c]-=f*m[i][c];
+    }
+  }
+  const x=[0,0,0];
+  for(let i=2;i>=0;i--){
+    let v=m[i][3];
+    for(let c=i+1;c<3;c++)v-=m[i][c]*x[c];
+    x[i]=v/m[i][i];
+  }
+  return x;
+}
+function fitQuad(pts,swap){
+  let s0=0,s1=0,s2=0,s3=0,s4=0,sy=0,sxy=0,sx2y=0;
+  let uMin=Infinity,uMax=-Infinity;
+  const n=pts.length;
+  for(const p of pts){
+    const u=swap?p[1]:p[0],v=swap?p[0]:p[1];
+    if(u<uMin)uMin=u;if(u>uMax)uMax=u;
+    const u2=u*u;
+    s0++;s1+=u;s2+=u2;s3+=u2*u;s4+=u2*u2;
+    sy+=v;sxy+=u*v;sx2y+=u2*v;
+  }
+  const coef=solve3([[s4,s3,s2],[s3,s2,s1],[s2,s1,s0]],[sx2y,sxy,sy]);
+  if(!coef)return null;
+  const[a,b,c]=coef;
+  const span=uMax-uMin;
+  if(span<30)return null;
+  // Prüfe, ob eine echte Krümmung (Parabel) vorliegt
+  if(Math.abs(a)*span*span<18)return null;
+  let err=0;
+  for(const p of pts){
+    const u=swap?p[1]:p[0],v=swap?p[0]:p[1];
+    const d=v-(a*u*u+b*u+c);
+    err+=d*d;
+  }
+  const rmse=Math.sqrt(err/n);
+  const out=[];
+  for(let i=0;i<=40;i++){
+    const u=uMin+span*(i/40);
+    const v=a*u*u+b*u+c;
+    out.push(swap?[Math.round(v),Math.round(u)]:[Math.round(u),Math.round(v)]);
+  }
+  return{rmse,pts:out,span};
+}
+function recognizeShape(s){
+  const pts=s.pts;
+  if(pts.length<6)return null;
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity,len=0;
+  for(let i=0;i<pts.length;i++){
+    const p=pts[i];
+    if(p[0]<minX)minX=p[0];if(p[0]>maxX)maxX=p[0];
+    if(p[1]<minY)minY=p[1];if(p[1]>maxY)maxY=p[1];
+    if(i>0)len+=Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]);
+  }
+  const w=maxX-minX,h=maxY-minY,diag=Math.hypot(w,h);
+  if(len<28||diag<20)return null;
+  const start=pts[0],end=pts[pts.length-1];
+  const endDist=Math.hypot(end[0]-start[0],end[1]-start[1]);
+
+  // 1) Gerade Linie
+  const dx=end[0]-start[0],dy=end[1]-start[1],L=endDist||1;
+  let maxLineErr=0;
+  for(const p of pts){
+    const d=Math.abs(dy*p[0]-dx*p[1]+end[0]*start[1]-end[1]*start[0])/L;
+    if(d>maxLineErr)maxLineErr=d;
+  }
+  if(endDist>len*0.86||(endDist>24&&maxLineErr<Math.max(8,len*0.045))){
+    return{label:'Gerade Linie',t:'line',pts:[[Math.round(start[0]),Math.round(start[1])],[Math.round(end[0]),Math.round(end[1])]]};
+  }
+
+  // 2) Geschlossene Formen (Kreis/Ellipse, Rechteck, Dreieck)
+  if(endDist<Math.max(40,len*0.26)&&w>18&&h>18){
+    // Ellipse / Kreis
+    const cx=(minX+maxX)/2,cy=(minY+maxY)/2,rx=w/2,ry=h/2;
+    let radErr=0;
+    for(const p of pts){
+      const nx=(p[0]-cx)/rx,ny=(p[1]-cy)/ry;
+      radErr+=Math.abs(Math.hypot(nx,ny)-1);
+    }
+    radErr/=pts.length;
+    if(radErr<0.2){
+      return{label:Math.abs(rx-ry)<Math.min(rx,ry)*0.18?'Kreis':'Ellipse',t:'ellipse',pts:[[Math.round(minX),Math.round(minY)],[Math.round(maxX),Math.round(maxY)]]};
+    }
+    // Vereinfachte Ecken mit RDP für Dreieck / Rechteck
+    const simp=rdp(pts,Math.max(10,diag*0.08));
+    const verts=simp.length>2&&Math.hypot(simp[0][0]-simp[simp.length-1][0],simp[0][1]-simp[simp.length-1][1])<diag*0.2?simp.slice(0,-1):simp;
+    if(verts.length===3){
+      return{label:'Dreieck',t:'kuli',pts:[...verts,verts[0]].map(p=>[Math.round(p[0]),Math.round(p[1])])};
+    }
+    if(verts.length===4){
+      // Prüfen ob Rechteck nahe an Achsen liegt
+      let boxErr=0;
+      for(const p of pts){
+        const d=Math.min(Math.abs(p[0]-minX),Math.abs(p[0]-maxX),Math.abs(p[1]-minY),Math.abs(p[1]-maxY));
+        boxErr+=d;
+      }
+      if(boxErr/pts.length<Math.max(12,diag*0.07)){
+        return{label:'Rechteck',t:'rect',pts:[[Math.round(minX),Math.round(minY)],[Math.round(maxX),Math.round(maxY)]]};
+      }
+      return{label:'Viereck',t:'kuli',pts:[...verts,verts[0]].map(p=>[Math.round(p[0]),Math.round(p[1])])};
+    }
+  }
+
+  // 3) Offene Kurve: Parabel (vertikal oder horizontal)
+  const q1=fitQuad(pts,false),q2=fitQuad(pts,true);
+  const best=[q1,q2].filter(Boolean).sort((a,b)=>a.rmse-b.rmse)[0];
+  if(best&&best.rmse<Math.max(14,diag*0.09)){
+    return{label:'Parabel',t:'kuli',pts:best.pts};
+  }
+  return null;
+}
+
 function startDraw(e,pg,ink){
   if(tool!='pen'&&tool!='shape')return;
   ink.setPointerCapture(e.pointerId);
@@ -776,11 +912,37 @@ function startDraw(e,pg,ink){
   const shp=tool=='shape',k=shp?SH:PK,E=R.on&&(!shp||k=='line'||k=='arrow')?edge(P(e)):null,sn=q=>E?E(q):q;
   const a=sn(P(e));if(k=='fueller')a[2]=1;
   const s={t:k,c:cc(),w:+$('#wd').value,d:DS,pts:[a]};let el=mkS(s,pg);ink.appendChild(el);
-  cancelDraw=()=>{ink.onpointermove=ink.onpointerup=null;el.remove();cancelDraw=null};
-  ink.onpointermove=m=>{const q=sn(P(m));
-    if(shp)s.pts[1]=q;else{if(k=='fueller'){const l=s.pts[s.pts.length-1];q[2]=Math.max(.45,Math.min(1.4,.7*l[2]+.3*(1.5-Math.hypot(q[0]-l[0],q[1]-l[1])/14)))}s.pts.push(q)}
-    const n=mkS(s,pg);el.replaceWith(n);el=n};
-  ink.onpointerup=()=>{ink.onpointermove=ink.onpointerup=null;cancelDraw=null;if(shp&&s.pts.length<2){el.remove();return}pg.strokes.push(s);save()};
+  let snapTimer=null,snapped=false;
+  const clearSnap=()=>{if(snapTimer){clearTimeout(snapTimer);snapTimer=null}};
+  cancelDraw=()=>{clearSnap();ink.onpointermove=ink.onpointerup=null;el.remove();cancelDraw=null};
+  ink.onpointermove=m=>{
+    if(snapped)return;
+    const q=sn(P(m));
+    if(shp)s.pts[1]=q;
+    else{
+      const l=s.pts[s.pts.length-1];
+      const moved=Math.hypot(q[0]-l[0],q[1]-l[1]);
+      if(k=='fueller')q[2]=Math.max(.45,Math.min(1.4,.7*l[2]+.3*(1.5-moved/14)));
+      s.pts.push(q);
+      // Kurz am Ende halten → Form/Parabel automatisch erkennen und glätten
+      if(!E){
+        if(moved>4){
+          clearSnap();
+          snapTimer=setTimeout(()=>{
+            const rec=recognizeShape(s);
+            if(rec){
+              s.t=rec.t;s.pts=rec.pts;snapped=true;
+              const n=mkS(s,pg);el.replaceWith(n);el=n;
+              toast(rec.label+' erkannt');
+              navigator.vibrate&&navigator.vibrate(12);
+            }
+          },420);
+        }
+      }
+    }
+    const n=mkS(s,pg);el.replaceWith(n);el=n;
+  };
+  ink.onpointerup=()=>{clearSnap();ink.onpointermove=ink.onpointerup=null;cancelDraw=null;if(shp&&s.pts.length<2){el.remove();return}pg.strokes.push(s);save()};
 }
 
 // Lineal
