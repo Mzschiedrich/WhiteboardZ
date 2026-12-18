@@ -178,7 +178,7 @@ button:disabled{opacity:.38;cursor:default;transform:none}
   padding:28px 24px 64px;
   background:var(--bg);
   touch-action:pan-x pan-y;
-  scroll-behavior:smooth;
+  scroll-behavior:auto;
 }
 #pages{
   display:flex;
@@ -1289,10 +1289,15 @@ W.addEventListener('wheel',e=>{
 const T=new Map();let pz=null,pan=null;
 const mp=()=>{const v=[...T.values()];return{mx:(v[0][0]+v[1][0])/2,my:(v[0][1]+v[1][1])/2,d:Math.hypot(v[0][0]-v[1][0],v[0][1]-v[1][1])||1}};
 W.addEventListener('pointerdown',e=>{if(e.pointerType!='touch'||e.target.closest('#rl'))return;if(e.isPrimary)T.clear();T.set(e.pointerId,[e.clientX,e.clientY]);
-  if(T.size>=2){e.stopPropagation();cancelDraw&&cancelDraw();const wr=W.getBoundingClientRect(),m=mp();pz={d:m.d,z:Z,bx:(W.scrollLeft+m.mx-wr.left)/Z,by:(W.scrollTop+m.my-wr.top)/Z};pan=null}
+  if(T.size>=2){e.stopPropagation();cancelDraw&&cancelDraw();const wr=W.getBoundingClientRect(),m=mp();pz={d:m.d,z:Z,bx:(W.scrollLeft+m.mx-wr.left)/Z,by:(W.scrollTop+m.my-wr.top)/Z,zooming:false};pan=null}
   else if(tool=='sel'&&!e.target.closest('.it'))pan={x:e.clientX,y:e.clientY,sl:W.scrollLeft,st:W.scrollTop}},true);
 W.addEventListener('pointermove',e=>{if(!T.has(e.pointerId))return;T.set(e.pointerId,[e.clientX,e.clientY]);
-  if(pz&&T.size>=2){const wr=W.getBoundingClientRect(),m=mp();setZ(pz.z*m.d/pz.d);W.scrollLeft=pz.bx*Z-(m.mx-wr.left);W.scrollTop=pz.by*Z-(m.my-wr.top)}
+  if(pz&&T.size>=2){if(e.cancelable)e.preventDefault();const wr=W.getBoundingClientRect(),m=mp(),ratio=m.d/pz.d;
+    if(!pz.zooming&&Math.abs(ratio-1)>0.06){pz.zooming=true;pz.d=m.d;pz.z=Z;pz.bx=(W.scrollLeft+m.mx-wr.left)/Z;pz.by=(W.scrollTop+m.my-wr.top)/Z}
+    const nextZ=pz.zooming?pz.z*(m.d/pz.d):pz.z;
+    if(pz.zooming)setZ(nextZ);
+    W.scrollLeft=Math.max(0,pz.bx*Z-(m.mx-wr.left));
+    W.scrollTop=Math.max(0,pz.by*Z-(m.my-wr.top));}
   else if(pan){W.scrollLeft=pan.sl-(e.clientX-pan.x);W.scrollTop=pan.st-(e.clientY-pan.y)}},true);
 const tu=e=>{T.delete(e.pointerId);if(T.size<2)pz=null;if(!T.size)pan=null};
 W.addEventListener('pointerup',tu,true);W.addEventListener('pointercancel',tu,true);
