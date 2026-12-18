@@ -124,9 +124,15 @@ button:disabled{opacity:.38;cursor:default;transform:none}
 #sel-bar button.danger{background:#dc2626!important;color:#fff!important}
 #sel-bar button.danger:hover{background:#b91c1c!important}
 .n .chk{
-  width:16px;height:16px;accent-color:var(--acc);cursor:pointer;flex:none;margin:0;
-  opacity:.85;
+  width:20px;height:20px;min-width:20px;min-height:20px;
+  border:2px solid rgba(255,255,255,.55);border-radius:6px;
+  display:inline-flex;align-items:center;justify-content:center;
+  flex:none;cursor:pointer;background:rgba(255,255,255,.06);
+  transition:background .12s,border-color .12s;
 }
+.n .chk .ic{width:14px;height:14px;stroke:#fff;stroke-width:2.8;opacity:0}
+.n.sel .chk{background:var(--acc);border-color:var(--acc)}
+.n.sel .chk .ic{opacity:1}
 .n.sel{background:rgba(79,70,229,.22)}
 .n{
   display:flex;align-items:center;gap:8px;
@@ -582,15 +588,17 @@ function tree(){
     const r=document.createElement('div');
     r.className='n'+(n.id==S.cur?' cur':'')+(SEL.has(n.id)?' sel':'');
     r.style.paddingLeft=8+d*16+'px';r.draggable=true;
-    const chkHtml=n.type=='page'?`<input type="checkbox" class="chk" ${SEL.has(n.id)?'checked':''} title="Seite markieren">`:'';
+    const chkHtml=n.type=='page'?`<span class="chk" role="checkbox" aria-checked="${SEL.has(n.id)}" title="Seite markieren">${ico('check')}</span>`:'';
     r.innerHTML=`<span class="ch ${n.open?'o':''}">${n.type=='folder'?ico('chev'):''}</span>${chkHtml}${ico(n.type=='folder'?'folder':'file')}<span class="t"></span><button class="x" title="Menü">${ico('more')}</button>`;
     r.querySelector('.t').textContent=n.name;
     if(n.type=='page'){
       const chk=r.querySelector('.chk');
       chk.onclick=e=>{
         e.stopPropagation();
-        if(chk.checked)SEL.add(n.id);else SEL.delete(n.id);
-        r.classList.toggle('sel',chk.checked);
+        const on=!SEL.has(n.id);
+        if(on)SEL.add(n.id);else SEL.delete(n.id);
+        chk.setAttribute('aria-checked',String(on));
+        r.classList.toggle('sel',on);
         updateSelBar();
       };
     }
