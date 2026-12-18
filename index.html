@@ -14,7 +14,11 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-512.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script>if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
+<script>
+if(window.pdfjsLib){
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+</script>
 <style>
 :root{
   --bg:#e9edf5;
@@ -231,10 +235,15 @@ button:disabled{opacity:.38;cursor:default;transform:none}
 
 /* Elemente (Text/Bild) */
 .it{
-  position:absolute;z-index:2;border:1px solid #d5dbe8;background:#fff;
+  position:absolute;z-index:3;border:1px solid #d5dbe8;background:#fff;
   border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.08);
   display:flex;flex-direction:column;min-width:80px;min-height:50px;resize:both;overflow:hidden;
 }
+.it.locked{
+  z-index:1;border:0;border-radius:0;box-shadow:none;resize:none;background:transparent;pointer-events:none;
+}
+.it.locked .h{display:none}
+.it.locked img{width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
 .it .h{height:22px;background:#4f46e518;cursor:move;display:flex;justify-content:flex-end;align-items:center;flex:none;touch-action:none;padding:0 2px}
 .it .h b{cursor:pointer;padding:0 7px;font-weight:500;color:#4f46e5;font-size:15px}
 .it .c{flex:1;padding:8px 10px;outline:none;overflow:auto;white-space:pre-wrap;color:#1b2033}
@@ -505,7 +514,7 @@ const ico=n=>`<svg viewBox="0 0 24 24" class="ic">${IC[n]||''}</svg>`;
 function iconize(sel,attr,pre=''){document.querySelectorAll(sel).forEach(b=>{const t=b.textContent.trim();b.title=t;b.setAttribute('aria-label',t);b.innerHTML=ico(pre+b.dataset[attr])})}
 (function(){
   $('#logo').innerHTML=ico('edit');
-  const M={sbt:['menu','Projekte ein/aus'],mm:['more','Projekt-Menü'],nF:['folderplus','Neuer Ordner'],nP:['pageplus','Neue Seite'],tp:['edit','Werkzeuge'],aT:['text','Textfeld'],aI:['image','Bild einfügen'],und:['undo','Schritt zurück'],red:['redo','Schritt vor'],ps_b:['settings','Seiteneinstellungen'],np:['pageplus','Neue Seite anfügen'],zo:['minus','Verkleinern'],zi:['plus','Vergrößern'],zf:['fit','Ganze Seite anzeigen'],inst:['download','Als App installieren']};
+  const M={sbt:['menu','Projekte ein/aus'],mm:['more','Projekt-Menü'],nF:['folderplus','Neuer Ordner'],nP:['pageplus','Neue Seite'],tp:['edit','Werkzeuge'],aT:['text','Textfeld'],aI:['image','Bild oder PDF einfügen'],und:['undo','Schritt zurück'],red:['redo','Schritt vor'],ps_b:['settings','Seiteneinstellungen'],np:['pageplus','Neue Seite anfügen'],zo:['minus','Verkleinern'],zi:['plus','Vergrößern'],zf:['fit','Ganze Seite anzeigen'],inst:['download','Als App installieren']};
   for(const id in M){const b=$('#'+id);b.innerHTML=ico(M[id][0]);b.title=M[id][1];b.setAttribute('aria-label',M[id][1])}
   $('#pt').innerHTML=ico('chevd');
   const tMap={sel:'cursor',pen:'pen',era:'eraser'};document.querySelectorAll('#pal [data-t]').forEach(b=>{b.innerHTML=ico(tMap[b.dataset.t]||b.dataset.t)});iconize('#pal [data-k]','k');iconize('#pal [data-s]','s');iconize('#pal [data-d]','d');
@@ -609,7 +618,8 @@ function show(scrollToCur=false){
     b.ondragover=e=>e.preventDefault();
     b.ondrop=e=>{
       const f=e.dataTransfer.files[0];
-      if(f&&f.type.startsWith('image/')){e.preventDefault();setActivePage(pg.id,false);readImg(f,src=>addItem({id:uid(),kind:'img',x:e.offsetX,y:e.offsetY,w:320,h:240,src},pg))}
+      if(f&&(f.type==='application/pdf'||/\.pdf$/i.test(f.name))){e.preventDefault();importPdf(f,pg.parent).then(p=>{if(p){S.cur=p.id;save();tree();show(true)}})}
+      else if(f&&f.type.startsWith('image/')){e.preventDefault();setActivePage(pg.id,false);readImg(f,src=>addItem({id:uid(),kind:'img',x:e.offsetX,y:e.offsetY,w:320,h:240,src},pg))}
     };
   });
 
@@ -643,7 +653,7 @@ function setCfg(o){
 }
 
 function mk(it,pg,b){
-  const d=document.createElement('div');d.className='it';d.style.cssText=`left:${it.x}px;top:${it.y}px;width:${it.w}px;height:${it.h}px`;
+  const d=document.createElement('div');d.className='it'+(it.locked?' locked':'');d.style.cssText=`left:${it.x}px;top:${it.y}px;width:${it.w}px;height:${it.h}px`;
   d.innerHTML='<div class="h"><b title="Entfernen">×</b></div>';
   const c=document.createElement(it.kind=='img'?'img':'div');
   if(it.kind=='img'){c.src=it.src}else{c.className='c';c.contentEditable=true;c.textContent=it.text;c.oninput=()=>{it.text=c.textContent;save()}}
@@ -780,28 +790,44 @@ $('#nF').onclick=()=>{const v=prompt('Ordnername');if(v){const n=add('folder',v,
 $('#nP').onclick=()=>{const v=prompt('Seitenname','Neue Seite');if(v){const n=add('page',v,target());S.cur=n.id;save();tree();show(true)}};
 $('#title').oninput=e=>{const p=cur();if(p){p.name=e.target.value||'Ohne Titel';const m=boardMap.get(p.id);if(m)m.headTitle.textContent=p.name;save();tree()}};
 $('#aT').onclick=()=>addItem({id:uid(),kind:'text',...pos(),w:240,h:120,text:'Notiz …'});
-$('#aI').onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>readImg(f.files[0],src=>addItem({id:uid(),kind:'img',...pos(),w:320,h:240,src}));f.click()};
+$('#aI').onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='image/*,.pdf,application/pdf';f.onchange=async()=>{const file=f.files[0];if(!file)return;if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){const p=await importPdf(file,target());if(p){S.cur=p.id;save();tree();show(true)}}else readImg(file,src=>addItem({id:uid(),kind:'img',...pos(),w:320,h:240,src}))};f.click()};
 function readImg(f,cb){const r=new FileReader();r.onload=()=>cb(r.result);r.readAsDataURL(f)}
 async function importPdf(f,par){
-  if(!window.pdfjsLib){toast('PDF-Bibliothek konnte nicht geladen werden (Internet prüfen)');return null}
+  if(!window.pdfjsLib){
+    toast('PDF-Bibliothek fehlt (Internet prüfen & App neu laden)');
+    return null;
+  }
   toast('PDF wird geladen …');
   const buf=await f.arrayBuffer();
-  const pdf=await pdfjsLib.getDocument({data:buf}).promise;
-  let last=null;
+  let pdf;
+  try{
+    pdf=await pdfjsLib.getDocument({data:buf}).promise;
+  }catch(e){
+    // Fallback ohne externen Worker (z. B. bei CORS-/Offline-Blockade)
+    pdf=await pdfjsLib.getDocument({data:buf,disableWorker:true}).promise;
+  }
+  let first=null,last=null;
   const baseName=f.name.replace(/\.pdf$/i,'');
   for(let i=1;i<=pdf.numPages;i++){
+    toast(`PDF-Seite ${i} / ${pdf.numPages} …`);
     const page=await pdf.getPage(i);
     const vp=page.getViewport({scale:1.6});
     const canvas=document.createElement('canvas');
-    canvas.width=Math.round(vp.width);canvas.height=Math.round(vp.height);
-    await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+    canvas.width=Math.round(vp.width);
+    canvas.height=Math.round(vp.height);
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#ffffff';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    await page.render({canvasContext:ctx,viewport:vp}).promise;
     const src=canvas.toDataURL('image/png');
-    const title=pdf.numPages>1?`${baseName} – S. ${i}`:baseName;
+    const title=pdf.numPages>1?`${baseName} – Seite ${i}`:baseName;
     const n=add('page',title,par,{cfg:{pat:'none',sz:16,w:Math.max(1240,canvas.width+80),h:Math.max(1240,canvas.height+80)}});
-    n.items.push({id:uid(),kind:'img',x:40,y:40,w:canvas.width,h:canvas.height,src});
+    n.items.push({id:uid(),kind:'img',x:40,y:40,w:canvas.width,h:canvas.height,src,locked:true});
+    if(!first)first=n;
     last=n;
   }
-  return last;
+  toast(`${pdf.numPages} PDF-Seite(n) eingefügt`);
+  return first||last;
 }
 $('#fi').onchange=async e=>{const par=target();let last;
   for(const f of e.target.files){

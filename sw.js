@@ -1,4 +1,4 @@
-const CACHE = 'wb-notizbuch-v3';
+const CACHE = 'wb-notizbuch-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -23,6 +23,9 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
+  if (!e.request.url.startsWith(self.location.origin)) {
+    return;
+  }
   e.respondWith(
     caches.match(e.request).then(res => res || fetch(e.request).catch(() => caches.match('./index.html')))
   );
