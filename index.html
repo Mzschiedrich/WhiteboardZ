@@ -246,9 +246,10 @@ button:disabled{opacity:.38;cursor:default;transform:none}
   background-image:linear-gradient(#c9d4e0 1px,transparent 1px),linear-gradient(90deg,#c9d4e0 1px,transparent 1px);
   background-size:16px 16px;
 }
-.board.pen .ink{pointer-events:all;cursor:crosshair}
-.board.era .ink{pointer-events:all;cursor:not-allowed}
-.board.era .ink *{pointer-events:stroke}
+.board.pen,.board.era{touch-action:none}
+.board.pen .ink{pointer-events:all;cursor:crosshair;touch-action:none}
+.board.era .ink{pointer-events:all;cursor:not-allowed;touch-action:none}
+.board.era .ink *{pointer-events:stroke;touch-action:none}
 .ink{position:absolute;inset:0;z-index:5;pointer-events:none;touch-action:none}
 
 /* Lineal */
@@ -932,16 +933,30 @@ function recognizeShape(s){
 
 function startDraw(e,pg,ink){
   if(tool!='pen'&&tool!='shape')return;
-  ink.setPointerCapture(e.pointerId);
+  if(e.pointerType==='touch'&&T.size>=2)return;
+  if(e.cancelable)e.preventDefault();
+  e.stopPropagation();
+  const pid=e.pointerId;
+  try{ink.setPointerCapture(pid)}catch(_){}
   const r=ink.getBoundingClientRect(),P=ev=>[(ev.clientX-r.left)/Z|0,(ev.clientY-r.top)/Z|0];
   const shp=tool=='shape',k=shp?SH:PK,E=R.on&&(!shp||k=='line'||k=='arrow')?edge(P(e)):null,sn=q=>E?E(q):q;
   const a=sn(P(e));if(k=='fueller')a[2]=1;
   const s={t:k,c:cc(),w:+$('#wd').value,d:DS,pts:[a]};let el=mkS(s,pg);ink.appendChild(el);
-  let snapTimer=null,snapped=false;
+  let snapTimer=null,snapped=false,done=false;
   const clearSnap=()=>{if(snapTimer){clearTimeout(snapTimer);snapTimer=null}};
-  cancelDraw=()=>{clearSnap();ink.onpointermove=ink.onpointerup=null;el.remove();cancelDraw=null};
+  const finish=saveIt=>{
+    if(done)return;done=true;
+    clearSnap();
+    ink.onpointermove=ink.onpointerup=ink.onpointercancel=null;
+    try{ink.releasePointerCapture(pid)}catch(_){}
+    cancelDraw=null;
+    if(!saveIt||(shp&&s.pts.length<2)){el.remove();return}
+    pg.strokes.push(s);save();
+  };
+  cancelDraw=()=>finish(false);
   ink.onpointermove=m=>{
-    if(snapped)return;
+    if(m.pointerId!==pid||snapped)return;
+    if(m.cancelable)m.preventDefault();
     const q=sn(P(m));
     if(shp)s.pts[1]=q;
     else{
@@ -967,7 +982,8 @@ function startDraw(e,pg,ink){
     }
     const n=mkS(s,pg);el.replaceWith(n);el=n;
   };
-  ink.onpointerup=()=>{clearSnap();ink.onpointermove=ink.onpointerup=null;cancelDraw=null;if(shp&&s.pts.length<2){el.remove();return}pg.strokes.push(s);save()};
+  ink.onpointerup=u=>{if(u.pointerId===pid)finish(true)};
+  ink.onpointercancel=u=>{if(u.pointerId===pid)finish(false)};
 }
 
 // Lineal
@@ -1238,6 +1254,9 @@ W.addEventListener('pointermove',e=>{if(!T.has(e.pointerId))return;T.set(e.point
   else if(pan){W.scrollLeft=pan.sl-(e.clientX-pan.x);W.scrollTop=pan.st-(e.clientY-pan.y)}},true);
 const tu=e=>{T.delete(e.pointerId);if(T.size<2)pz=null;if(!T.size)pan=null};
 W.addEventListener('pointerup',tu,true);W.addEventListener('pointercancel',tu,true);
+const resetTouch=()=>{T.clear();pz=null;pan=null;cancelDraw&&cancelDraw()};
+addEventListener('blur',resetTouch);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetTouch()});
 
 // --- Neue Seite anfügen ---
 function newPageDlg(){const cp=cur(),c={...cfg(cp&&cp.type=='page'?cp:null)},par=target();
