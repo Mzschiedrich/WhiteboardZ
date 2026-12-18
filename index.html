@@ -827,8 +827,8 @@ async function importPdf(f,par){
     }else{
       title=String(i);
     }
-    const n=add('page',title,par,{cfg:{pat:'none',sz:16,w:Math.max(1240,canvas.width+80),h:Math.max(1240,canvas.height+80)}});
-    n.items.push({id:uid(),kind:'img',x:40,y:40,w:canvas.width,h:canvas.height,src,locked:true});
+    const n=add('page',title,par,{cfg:{pat:'none',sz:16,w:canvas.width,h:canvas.height}});
+    n.items.push({id:uid(),kind:'img',x:0,y:0,w:canvas.width,h:canvas.height,src,locked:true});
     if(!first)first=n;
     last=n;
   }
