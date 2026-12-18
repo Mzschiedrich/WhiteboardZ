@@ -246,7 +246,7 @@ button:disabled{opacity:.38;cursor:default;transform:none}
   background-image:linear-gradient(#c9d4e0 1px,transparent 1px),linear-gradient(90deg,#c9d4e0 1px,transparent 1px);
   background-size:16px 16px;
 }
-.board.pen,.board.era{touch-action:none}
+.board.pen .ink,.board.era .ink{touch-action:none}
 .board.pen .ink{pointer-events:all;cursor:crosshair;touch-action:none}
 .board.era .ink{pointer-events:all;cursor:not-allowed;touch-action:none}
 .board.era .ink *{pointer-events:stroke;touch-action:none}
@@ -713,8 +713,6 @@ function show(scrollToCur=false){
     pg.strokes.forEach(s=>ink.appendChild(mkS(s,pg)));
 
     b.addEventListener('pointerdown',()=>{if(S.cur!==pg.id)setActivePage(pg.id,false)},true);
-    b.addEventListener('touchstart',e=>{if((tool=='pen'||tool=='shape'||tool=='era')&&e.touches.length===1&&e.cancelable)e.preventDefault()},{passive:false});
-    b.addEventListener('touchmove',e=>{if((tool=='pen'||tool=='shape')&&e.touches.length===1&&e.cancelable)e.preventDefault()},{passive:false});
     ink.onpointerdown=e=>startDraw(e,pg,ink);
     b.ondragover=e=>e.preventDefault();
     b.ondrop=e=>{
@@ -979,7 +977,6 @@ function startDraw(e,pg,ink){
   };
   const onMove=m=>{
     if(m.pointerId!==pid||snapped)return;
-    if(m.cancelable)m.preventDefault();
     handlePt(m.clientX,m.clientY,m.pointerType);
   };
   const finish=saveIt=>{
