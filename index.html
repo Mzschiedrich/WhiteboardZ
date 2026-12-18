@@ -802,11 +802,12 @@ function mkS(s,pg){
       const a=pts[0],b=pts[1]||pts[0];
       e=setA(N('path'),{...at,d:`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`});
     }else{
-      const sm=[];
-      for(let i=0;i<pts.length;i++){
-        const p0=pts[Math.max(0,i-1)],p1=pts[i],p2=pts[Math.min(pts.length-1,i+1)];
-        sm.push([(p0[0]+p1[0]*2+p2[0])/4,(p0[1]+p1[1]*2+p2[1])/4]);
-      }
+      const pass=arr=>arr.map((p,i)=>{
+        if(i===0||i===arr.length-1)return p;
+        const a=arr[i-1],b=arr[i+1];
+        return[(a[0]+p[0]*2+b[0])/4,(a[1]+p[1]*2+b[1])/4];
+      });
+      const sm=pass(pass(pts));
       let d=`M${pts[0][0]} ${pts[0][1]}`;
       for(let i=1;i<sm.length-1;i++){
         const mx=(sm[i][0]+sm[i+1][0])/2,my=(sm[i][1]+sm[i+1][1])/2;
@@ -960,37 +961,30 @@ function recognizeShape(s){
 function startDraw(e,pg,ink){
   if(tool!='pen'&&tool!='shape')return;
   if(e.pointerType==='touch'&&T.size>=2)return;
-  const isPen=(e.pointerType==='pen'||e.pointerType==='mouse');
-  if(isPen&&e.cancelable)e.preventDefault();
-  if(isPen)e.stopPropagation();
+  if(e.cancelable)e.preventDefault();
   const pid=e.pointerId;
-  const startX=e.clientX,startY=e.clientY,startT=performance.now();
-  let committed=isPen,scrollGesture=false;
   const P=ev=>{const r=ink.getBoundingClientRect();return[(ev.clientX-r.left)/Z,(ev.clientY-r.top)/Z]};
   const shp=tool=='shape',k=shp?SH:PK,E=R.on&&(!shp||k=='line'||k=='arrow')?edge(P(e)):null,sn=q=>E?E(q):q;
-  const a=sn(P(e)).map(v=>v|0);if(k=='fueller')a[2]=1;
-  const s={t:k,c:cc(),w:+$('#wd').value,d:DS,pts:[a]};let el=null;
-  if(committed){el=mkS(s,pg);ink.appendChild(el)}
+  const a=sn(P(e));if(k=='fueller')a[2]=1;
+  const s={t:k,c:cc(),w:+$('#wd').value,d:DS,pts:[a]};
+  let el=mkS(s,pg);ink.appendChild(el);
   let snapTimer=null,snapped=false,done=false,rafId=0;
   const clearSnap=()=>{if(snapTimer){clearTimeout(snapTimer);snapTimer=null}};
-  const renderStroke=()=>{rafId=0;if(done||!el)return;const n=mkS(s,pg);el.replaceWith(n);el=n};
+  const renderStroke=()=>{rafId=0;if(done)return;const n=mkS(s,pg);el.replaceWith(n);el=n};
   const handlePt=(cx,cy,pointerType)=>{
-    if(snapped||done||scrollGesture)return;
+    if(snapped||done)return;
     if(pointerType==='touch'&&T.size>=2){finish(false);return}
-    if(!committed){
-      const dist=Math.hypot(cx-startX,cy-startY);
-      const dt=performance.now()-startT;
-      if(dist>18&&dt<220){scrollGesture=true;finish(false);return}
-      if(dist>6||dt>180){committed=true;el=mkS(s,pg);ink.appendChild(el)}
-      else return;
-    }
-    const q=sn(P({clientX:cx,clientY:cy})).map(v=>v|0);
+    const q=sn(P({clientX:cx,clientY:cy}));
     if(shp)s.pts[1]=q;
     else{
       const l=s.pts[s.pts.length-1];
       const moved=Math.hypot(q[0]-l[0],q[1]-l[1]);
+      if(moved<1.2)return;
       if(k=='fueller')q[2]=Math.max(.45,Math.min(1.4,.7*l[2]+.3*(1.5-moved/14)));
-      s.pts.push(q);
+      // Leichte Echtzeit-Glättung (Expo-Filter gegen Zittern/Treppen)
+      const smPt=[l[0]+(q[0]-l[0])*0.72,l[1]+(q[1]-l[1])*0.72];
+      if(k=='fueller')smPt[2]=q[2];
+      s.pts.push(smPt);
       if(!E&&moved>4){
         clearSnap();
         snapTimer=setTimeout(()=>{
@@ -1008,8 +1002,9 @@ function startDraw(e,pg,ink){
   };
   const onMove=m=>{
     if(m.pointerId!==pid||snapped)return;
-    if(committed&&m.cancelable)m.preventDefault();
-    handlePt(m.clientX,m.clientY,m.pointerType);
+    if(m.cancelable)m.preventDefault();
+    const list=m.getCoalescedEvents?m.getCoalescedEvents():[m];
+    for(const ev of list)handlePt(ev.clientX,ev.clientY,m.pointerType);
   };
   const finish=saveIt=>{
     if(done)return;done=true;
@@ -1019,7 +1014,9 @@ function startDraw(e,pg,ink){
     removeEventListener('pointerup',onUp,true);
     removeEventListener('pointercancel',onCancel,true);
     cancelDraw=null;
-    if(!saveIt||(shp&&s.pts.length<2)){if(el)el.remove();return}
+    if(!saveIt||(shp&&s.pts.length<2)){el.remove();return}
+    // Rundung auf 1 Nachkommastelle für schlanken Speicher + geschmeidige Kurven
+    s.pts=s.pts.map(p=>p.length>2?[+p[0].toFixed(1),+p[1].toFixed(1),+p[2].toFixed(2)]:[+p[0].toFixed(1),+p[1].toFixed(1)]);
     renderStroke();
     pg.strokes.push(s);save();
   };
