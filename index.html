@@ -958,22 +958,65 @@ function recognizeShape(s){
   return null;
 }
 
+let TOUCH_AREA_MAX=420,LAST_TOUCH_INFO=null;
+function touchArea(e){
+  const w=Number(e.width)||0,h=Number(e.height)||0;
+  let a=w*h;
+  if(!a&&e.touches&&e.touches[0]){
+    const t=e.touches[0];
+    const rx=Number(t.radiusX||t.webkitRadiusX)||0,ry=Number(t.radiusY||t.webkitRadiusY)||0;
+    if(rx&&ry)a=Math.PI*rx*ry*4;
+  }
+  return a;
+}
 function startDraw(e,pg,ink){
   if(tool!='pen'&&tool!='shape')return;
   if(e.pointerType==='touch'&&T.size>=2)return;
-  if(e.cancelable)e.preventDefault();
+  const isPen=(e.pointerType==='pen'||e.pointerType==='mouse');
+  const area=touchArea(e);
+  if(!isPen){
+    LAST_TOUCH_INFO={area:Math.round(area),w:+(e.width||0).toFixed(1),h:+(e.height||0).toFixed(1)};
+  }
+  // Heuristik: bei kapazitiven Eingaben deutet eine sehr große Kontaktfläche eher auf Finger/Handballen (Wischen) hin,
+  // sehr kleine/moderate Flächen eher auf Stift (Schreiben). Falls das Gerät keine Fläche liefert (area===0),
+  // greift zusätzlich die Bewegungs-/Geschwindigkeitsweiche.
+  if(!isPen&&area>0&&area>TOUCH_AREA_MAX){
+    pan={x:e.clientX,y:e.clientY,sl:W.scrollLeft,st:W.scrollTop};
+    return;
+  }
+  if(isPen&&e.cancelable)e.preventDefault();
   const pid=e.pointerId;
+  const startX=e.clientX,startY=e.clientY,startT=performance.now();
+  let committed=isPen||(area>0&&area<=TOUCH_AREA_MAX&&!e.altKey);
+  let swipeMode=false;
   const P=ev=>{const r=ink.getBoundingClientRect();return[(ev.clientX-r.left)/Z,(ev.clientY-r.top)/Z]};
   const shp=tool=='shape',k=shp?SH:PK,E=R.on&&(!shp||k=='line'||k=='arrow')?edge(P(e)):null,sn=q=>E?E(q):q;
   const a=sn(P(e));if(k=='fueller')a[2]=1;
   const s={t:k,c:cc(),w:+$('#wd').value,d:DS,pts:[a]};
-  let el=mkS(s,pg);ink.appendChild(el);
+  let el=null;
+  if(committed){el=mkS(s,pg);ink.appendChild(el)}
   let snapTimer=null,snapped=false,done=false,rafId=0;
   const clearSnap=()=>{if(snapTimer){clearTimeout(snapTimer);snapTimer=null}};
-  const renderStroke=()=>{rafId=0;if(done)return;const n=mkS(s,pg);el.replaceWith(n);el=n};
-  const handlePt=(cx,cy,pointerType)=>{
-    if(snapped||done)return;
+  const renderStroke=()=>{rafId=0;if(done||!el)return;const n=mkS(s,pg);el.replaceWith(n);el=n};
+  const handlePt=(cx,cy,pointerType,evObj)=>{
+    if(snapped||done||swipeMode)return;
     if(pointerType==='touch'&&T.size>=2){finish(false);return}
+    if(!committed){
+      const dx=cx-startX,dy=cy-startY,dist=Math.hypot(dx,dy),dt=Math.max(1,performance.now()-startT);
+      const curArea=evObj?touchArea(evObj):area;
+      if(curArea>TOUCH_AREA_MAX||(dist>22&&dt<190&&dist/dt>0.28)){
+        swipeMode=true;
+        pan={x:startX,y:startY,sl:W.scrollLeft,st:W.scrollTop};
+        W.scrollLeft=Math.max(0,pan.sl-(cx-pan.x));
+        W.scrollTop=Math.max(0,pan.st-(cy-pan.y));
+        finish(false);
+        return;
+      }
+      if(dist>7||dt>170){
+        committed=true;
+        el=mkS(s,pg);ink.appendChild(el);
+      }else return;
+    }
     const q=sn(P({clientX:cx,clientY:cy}));
     if(shp)s.pts[1]=q;
     else{
@@ -981,7 +1024,6 @@ function startDraw(e,pg,ink){
       const moved=Math.hypot(q[0]-l[0],q[1]-l[1]);
       if(moved<1.2)return;
       if(k=='fueller')q[2]=Math.max(.45,Math.min(1.4,.7*l[2]+.3*(1.5-moved/14)));
-      // Leichte Echtzeit-Glättung (Expo-Filter gegen Zittern/Treppen)
       const smPt=[l[0]+(q[0]-l[0])*0.72,l[1]+(q[1]-l[1])*0.72];
       if(k=='fueller')smPt[2]=q[2];
       s.pts.push(smPt);
@@ -1002,9 +1044,9 @@ function startDraw(e,pg,ink){
   };
   const onMove=m=>{
     if(m.pointerId!==pid||snapped)return;
-    if(m.cancelable)m.preventDefault();
+    if(committed&&m.cancelable)m.preventDefault();
     const list=m.getCoalescedEvents?m.getCoalescedEvents():[m];
-    for(const ev of list)handlePt(ev.clientX,ev.clientY,m.pointerType);
+    for(const ev of list)handlePt(ev.clientX,ev.clientY,m.pointerType,ev);
   };
   const finish=saveIt=>{
     if(done)return;done=true;
@@ -1014,8 +1056,7 @@ function startDraw(e,pg,ink){
     removeEventListener('pointerup',onUp,true);
     removeEventListener('pointercancel',onCancel,true);
     cancelDraw=null;
-    if(!saveIt||(shp&&s.pts.length<2)){el.remove();return}
-    // Rundung auf 1 Nachkommastelle für schlanken Speicher + geschmeidige Kurven
+    if(!saveIt||(shp&&s.pts.length<2)){if(el)el.remove();return}
     s.pts=s.pts.map(p=>p.length>2?[+p[0].toFixed(1),+p[1].toFixed(1),+p[2].toFixed(2)]:[+p[0].toFixed(1),+p[1].toFixed(1)]);
     renderStroke();
     pg.strokes.push(s);save();
@@ -1298,7 +1339,7 @@ W.addEventListener('pointermove',e=>{if(!T.has(e.pointerId))return;T.set(e.point
     if(pz.zooming)setZ(nextZ);
     W.scrollLeft=Math.max(0,pz.bx*Z-(m.mx-wr.left));
     W.scrollTop=Math.max(0,pz.by*Z-(m.my-wr.top));}
-  else if(pan){W.scrollLeft=pan.sl-(e.clientX-pan.x);W.scrollTop=pan.st-(e.clientY-pan.y)}},true);
+  else if(pan){if(e.cancelable)e.preventDefault();W.scrollLeft=Math.max(0,pan.sl-(e.clientX-pan.x));W.scrollTop=Math.max(0,pan.st-(e.clientY-pan.y))}},true);
 const tu=e=>{T.delete(e.pointerId);if(T.size<2)pz=null;if(!T.size)pan=null};
 W.addEventListener('pointerup',tu,true);W.addEventListener('pointercancel',tu,true);
 const resetTouch=()=>{T.clear();pz=null;pan=null;cancelDraw&&cancelDraw()};
