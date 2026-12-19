@@ -237,11 +237,14 @@ function shapeD(t,a,b,w){const[x1,y1]=a,[x2,y2]=b,mx=(x1+x2)/2,my=(y1+y2)/2;
   return`M${mx} ${y1}L${x2} ${my}L${mx} ${y2}L${x1} ${my}Z`}
 const mdp=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
 const fl=(p,q,w)=>setA(N('line'),{x1:p[0],y1:p[1],x2:q[0],y2:q[1],'stroke-width':w*(q[2]||1)});
-function pathD(p){const n=p.length;if(n<2)return`M${p[0][0]} ${p[0][1]}l0 .01`;if(n==2)return`M${p[0][0]} ${p[0][1]}L${p[1][0]} ${p[1][1]}`;
-  let d=`M${p[0][0]} ${p[0][1]}`;for(let i=1;i<n-1;i++){const m=mdp(p[i],p[i+1]);d+=`Q${p[i][0]} ${p[i][1]} ${m[0].toFixed(1)} ${m[1].toFixed(1)}`}return d+`L${p[n-1][0]} ${p[n-1][1]}`}
+function smoothPts(p){const n=p.length;if(n<3)return p;
+  const pass=arr=>arr.map((q,i)=>{if(i===0||i===arr.length-1)return q;const a=arr[i-1],b=arr[i+1];return[+((a[0]+q[0]*2+b[0])/4).toFixed(1),+((a[1]+q[1]*2+b[1])/4).toFixed(1)]});
+  return pass(pass(p))}
+function pathD(p){const s=smoothPts(p),n=s.length;if(n<2)return`M${s[0][0]} ${s[0][1]}l0 .01`;if(n==2)return`M${s[0][0]} ${s[0][1]}L${s[1][0]} ${s[1][1]}`;
+  let d=`M${s[0][0]} ${s[0][1]}`;for(let i=1;i<n-1;i++){const m=mdp(s[i],s[i+1]);d+=`Q${s[i][0].toFixed(1)} ${s[i][1].toFixed(1)} ${m[0].toFixed(1)} ${m[1].toFixed(1)}`}return d+`L${s[n-1][0]} ${s[n-1][1]}`}
 function sm(p){const n=p.length;if(n<3)return p;const o=[p[0]];
   for(let i=1;i<n-1;i++){const a=i==1?p[0]:mdp(p[i-1],p[i]),b=i==n-2?p[n-1]:mdp(p[i],p[i+1]),w=p[i][2]??1;
-    for(let t=1;t<=4;t++){const u=t/4,v=1-u;o.push([v*v*a[0]+2*v*u*p[i][0]+u*u*b[0],v*v*a[1]+2*v*u*p[i][1]+u*u*b[1],w])}}return o}
+    for(let t=1;t<=6;t++){const u=t/6,v=1-u;o.push([v*v*a[0]+2*v*u*p[i][0]+u*u*b[0],v*v*a[1]+2*v*u*p[i][1]+u*u*b[1],w])}}return o}
 function mkS(s){
   const m=s.t=='marker',w=m?s.w*3:s.w,at={stroke:s.c,'stroke-width':w,fill:'none','stroke-linecap':m?'square':'round','stroke-linejoin':'round'};
   if(m)at.opacity=.4;if(s.t=='bleistift')at.opacity=.7;
@@ -286,8 +289,8 @@ ink.onpointerdown=e=>{if(tool=='lasso')return lassoDown(e);if(tool=='era'||(pbn(
   ink.onpointermove=m=>{if(penHeld&&m.pointerType=='pen'&&!shp){cancelDraw&&cancelDraw();return erase(m)}const L=m.getCoalescedEvents&&m.getCoalescedEvents();
     (L&&L.length?L:[m]).forEach(ev=>{const q=sn(P(ev));
       if(shp){s.pts[1]=q;return}
-      const l=s.pts[s.pts.length-1];if(Math.hypot(q[0]-l[0],q[1]-l[1])<.7)return;
-      if(k=='fueller'){const f=ev.pointerType=='pen'&&ev.pressure>0?.4+1.2*ev.pressure:Math.max(.45,Math.min(1.4,1.5-Math.hypot(q[0]-l[0],q[1]-l[1])/14));q[2]=.6*(l[2]||1)+.4*f}
+      const l=s.pts[s.pts.length-1];if(Math.hypot(q[0]-l[0],q[1]-l[1])<1.6)return;
+      if(k=='fueller'){const f=ev.pointerType=='pen'&&ev.pressure>0?.4+1.2*ev.pressure:Math.max(.45,Math.min(1.4,1.5-Math.hypot(q[0]-l[0],q[1]-l[1])/14));q[2]=.82*(l[2]||1)+.18*f}
       s.pts.push(q);if(k=='fueller')el.appendChild(fl(l,q,s.w))});
     if(!raf&&(shp||k!='fueller'))raf=requestAnimationFrame(()=>{raf=0;const n=mkS(s);el.replaceWith(n);el=n})};
   ink.onpointerup=ink.onpointercancel=()=>{ink.onpointermove=ink.onpointerup=ink.onpointercancel=null;cancelDraw=null;cancelAnimationFrame(raf);
