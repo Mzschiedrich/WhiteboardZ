@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Whiteboard-Notizbuch</title>
-<meta name="theme-color" content="#4f46e5">
+<meta name="theme-color" content="#5fa89a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -66,8 +66,8 @@ body.nosb #side{display:none}#bd{display:none}
 body.sbo #side{transform:none}body.sbo #bd{display:block;position:fixed;inset:0;z-index:39;background:#0005}}
 
 /* ---- Modernes Design ---- */
-:root{--bg:#eef0f6;--paper:#fff;--side:#141829;--sideT:#e7e9f6;--line:#e1e4ee;--acc:#4f46e5;--sel:#4f46e51f;--ink:#1c2033}
-@media(prefers-color-scheme:dark){:root{--bg:#0e111d;--paper:#1a1f33;--ink:#e8eaf6;--line:#2b3250;--sel:#818cf833;--acc:#6d6af2}}
+:root{--bg:#e4f4ee;--paper:#f6fcf9;--side:#203833;--sideT:#e6f6f0;--line:#c3dfd6;--acc:#4ea191;--sel:#4ea19124;--ink:#1a2e2a}
+@media(prefers-color-scheme:dark){:root{--bg:#13211e;--paper:#1c2e2a;--ink:#e4f4ee;--line:#2d4741;--sel:#74c7b433;--acc:#6cc4b0}}
 body{font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:38px;min-height:38px;padding:6px;border:1px solid transparent;background:transparent;border-radius:12px;transition:background .15s,transform .1s}
 button:hover{background:var(--sel);border-color:transparent}button:active{transform:scale(.93)}button.on{background:var(--acc);color:#fff}
@@ -83,7 +83,7 @@ button:hover{background:var(--sel);border-color:transparent}button:active{transf
 .n .x{min-width:30px;min-height:30px;padding:4px}
 .ch{width:14px;display:inline-flex;transition:transform .15s}.ch.o{transform:rotate(90deg)}.ch .ic{width:14px;height:14px}
 #pal{border-radius:18px;box-shadow:0 16px 48px #0005;width:230px}
-#ph{background:linear-gradient(135deg,var(--acc),#8b5cf6);border-radius:17px 17px 0 0;padding:6px 10px;align-items:center;min-height:36px}
+#ph{background:linear-gradient(135deg,#66bda8,#4ea191);border-radius:17px 17px 0 0;padding:6px 10px;align-items:center;min-height:36px}
 #ph .ic{width:18px;height:18px}
 .g{gap:2px}.g button{padding:6px;min-width:38px;font-size:14px}
 .sw{min-width:26px!important;min-height:26px!important;width:26px;height:26px;border:2px solid #fff!important;box-shadow:0 0 0 1px var(--line)}.sw.on{outline:2px solid var(--acc)}
@@ -93,7 +93,7 @@ input[type=range]{accent-color:var(--acc)}
 #ps{border-radius:16px}#ps small,#ov small{display:none}
 #mn{border-radius:14px;padding:6px}#mn button{border-radius:8px;justify-content:flex-start}
 #ov>div{border-radius:20px;padding:20px;box-shadow:0 20px 60px #0006}#ov .ok{background:var(--acc);color:#fff}
-.it{border-radius:14px;box-shadow:0 6px 22px #0002}.it .h{background:#4f46e51f}
+.it{border-radius:14px;box-shadow:0 6px 22px #0002}.it .h{background:#4ea19124}
 #wrap{background:var(--bg)}
 #bgi{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;user-select:none;z-index:0}
 #pal{width:176px}.g button{min-width:34px;min-height:34px;padding:5px}.g .ic{width:18px;height:18px}
@@ -104,7 +104,7 @@ input[type=range]{accent-color:var(--acc)}
 #wrap{display:flex}#sizer{margin:auto;flex:none;overflow:hidden}
 #stack{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;transform-origin:0 0}
 .slot{position:relative;flex:none;overflow:hidden;background:#fff;box-shadow:0 3px 16px #0003}
-.slot.act{box-shadow:0 0 0 3px #6d6af2aa,0 4px 18px #0003}
+.slot.act{box-shadow:0 0 0 3px #6cc4b0aa,0 4px 18px #0003}
 .st{position:relative;overflow:hidden;background-color:#fff;width:100%;height:100%}
 .st .sink,.st .sbg{position:absolute;left:0;top:0;width:100%;height:100%}.st .sink{overflow:hidden}
 .st .sit{position:absolute;overflow:hidden;font:15px sans-serif;color:#1d2a31;white-space:pre-wrap;padding:6px 8px;border:1px solid #d8d2c2;border-radius:6px;background:#fff}
@@ -638,8 +638,8 @@ function lsBox(){let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;const ad=(x,y)=>{x1=Math.min(
   LS.S.forEach(s=>{const h=hw(s);strokePts(s).forEach(t=>{ad(t[0]-h,t[1]-h);ad(t[0]+h,t[1]+h)})});LS.I.forEach(it=>{ad(it.x,it.y);ad(it.x+it.w,it.y+it.h)});
   const pd=6;return{x:x1-pd,y:y1-pd,w:x2-x1+2*pd,h:y2-y1+2*pd}}
 function lsRefresh(){if(!LS)return;const B=LS.B=lsBox(),g=N('g');g.id='lsui';
-  g.appendChild(setA(N('rect'),{x:B.x,y:B.y,width:B.w,height:B.h,fill:'#4f46e512',stroke:'#4f46e5','stroke-width':2/Z,'stroke-dasharray':`${6/Z} ${4/Z}`}));
-  g.appendChild(setA(N('circle'),{cx:B.x+B.w,cy:B.y+B.h,r:14/Z,fill:'#fff',stroke:'#4f46e5','stroke-width':2/Z}));
+  g.appendChild(setA(N('rect'),{x:B.x,y:B.y,width:B.w,height:B.h,fill:'#4ea19118',stroke:'#4ea191','stroke-width':2/Z,'stroke-dasharray':`${6/Z} ${4/Z}`}));
+  g.appendChild(setA(N('circle'),{cx:B.x+B.w,cy:B.y+B.h,r:14/Z,fill:'#fff',stroke:'#4ea191','stroke-width':2/Z}));
   ink.appendChild(g);LS.g=g;lsBar()}
 function lassoClear(){if(!LS)return;LS.S.forEach(s=>{const el=SE.get(s);el&&el.removeAttribute('transform')});LS.g&&LS.g.remove();LS=null;lsBar()}
 function lsBar(){const b=document.getElementById('lsb');if(!b)return;b.hidden=!(tool=='lasso'&&(LS||CBK.c));b.querySelectorAll('button').forEach(x=>{x.disabled=x.dataset.a=='paste'?!CBK.c:!LS})}
@@ -650,7 +650,7 @@ function lassoDown(e){const p=cur();if(!p||p.type!='page')return;try{ink.setPoin
     if(Math.hypot(a[0]-(B.x+B.w),a[1]-(B.y+B.h))<=28/Z)return lsManip(e,P,'xf');
     if(a[0]>=B.x&&a[0]<=B.x+B.w&&a[1]>=B.y&&a[1]<=B.y+B.h)return lsManip(e,P,'mv');
     lassoClear()}
-  const pts=[a],pl=setA(N('polyline'),{fill:'#4f46e51a',stroke:'#4f46e5','stroke-width':2/Z,'stroke-dasharray':`${6/Z} ${4/Z}`});ink.appendChild(pl);
+  const pts=[a],pl=setA(N('polyline'),{fill:'#4ea1911f',stroke:'#4ea191','stroke-width':2/Z,'stroke-dasharray':`${6/Z} ${4/Z}`});ink.appendChild(pl);
   ink.onpointermove=m=>{const L=m.getCoalescedEvents&&m.getCoalescedEvents();(L&&L.length?L:[m]).forEach(ev=>pts.push(P(ev)));pl.setAttribute('points',pts.map(q=>q.join(',')).join(' '))};
   ink.onpointerup=ink.onpointercancel=()=>{ink.onpointermove=ink.onpointerup=ink.onpointercancel=null;pl.remove();if(pts.length<4)return;
     const pk=lassoPick(pts);if(!pk.S.length&&!pk.I.length)return toast('Nichts eingefangen');LS={...pk,B:null,g:null};lsRefresh()}}
