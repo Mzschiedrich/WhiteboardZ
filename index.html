@@ -66,8 +66,8 @@ body.nosb #side{display:none}#bd{display:none}
 body.sbo #side{transform:none}body.sbo #bd{display:block;position:fixed;inset:0;z-index:39;background:#0005}}
 
 /* ---- Modernes Design ---- */
-:root{--bg:#f4fbf8;--paper:#f9fdfb;--side:#203833;--sideT:#e6f6f0;--line:#cce6de;--acc:#4ea191;--sel:#4ea19124;--ink:#1a2e2a}
-@media(prefers-color-scheme:dark){:root{--bg:#1b2e2a;--paper:#223833;--ink:#e8f6f1;--line:#32524a;--sel:#74c7b433;--acc:#6cc4b0}}
+:root{--bg:#eaf7f2;--paper:#f9fdfb;--side:#203833;--sideT:#e6f6f0;--line:#cce6de;--acc:#4ea191;--sel:#4ea19124;--ink:#1a2e2a}
+@media(prefers-color-scheme:dark){:root{--bg:#213833;--paper:#26403a;--ink:#e8f6f1;--line:#34564e;--sel:#74c7b433;--acc:#6cc4b0}}
 body{font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:38px;min-height:38px;padding:6px;border:1px solid transparent;background:transparent;border-radius:12px;transition:background .15s,transform .1s}
 button:hover{background:var(--sel);border-color:transparent}button:active{transform:scale(.93)}button.on{background:var(--acc);color:#fff}
@@ -418,17 +418,17 @@ function startMom(vx,vy){
   stopMom();
   const spd=Math.hypot(vx,vy);
   if(spd<0.08)return;
-  momVx=Math.max(-3.8,Math.min(3.8,vx));
-  momVy=Math.max(-3.8,Math.min(3.8,vy));
+  momVx=Math.max(-6.2,Math.min(6.2,vx*1.35));
+  momVy=Math.max(-6.2,Math.min(6.2,vy*1.35));
   momT=performance.now();
   const tick=now=>{
     const dt=Math.min(32,Math.max(1,now-momT));momT=now;
     const prevL=W.scrollLeft,prevT=W.scrollTop;
     W.scrollLeft=Math.max(0,prevL-momVx*dt);
     W.scrollTop=Math.max(0,prevT-momVy*dt);
-    const f=Math.pow(0.925,dt/16.67);
+    const f=Math.pow(0.962,dt/16.67);
     momVx*=f;momVy*=f;
-    if((Math.abs(momVx)<0.04&&Math.abs(momVy)<0.04)||(W.scrollLeft===prevL&&W.scrollTop===prevT)){stopMom();return}
+    if((Math.abs(momVx)<0.025&&Math.abs(momVy)<0.025)||(W.scrollLeft===prevL&&W.scrollTop===prevT)){stopMom();return}
     momId=requestAnimationFrame(tick);
   };
   momId=requestAnimationFrame(tick);
@@ -448,16 +448,16 @@ W.addEventListener('pointermove',e=>{if(!T.has(e.pointerId))return;T.set(e.point
   else if(pan){
     const now=performance.now(),dt=Math.max(4,now-pan.lt);
     const ivx=(e.clientX-pan.lx)/dt,ivy=(e.clientY-pan.ly)/dt;
-    pan.vx=pan.vx*0.55+ivx*0.45;
-    pan.vy=pan.vy*0.55+ivy*0.45;
+    pan.vx=pan.vx*0.35+ivx*0.65;
+    pan.vy=pan.vy*0.35+ivy*0.65;
     pan.lx=e.clientX;pan.ly=e.clientY;pan.lt=now;
-    W.scrollLeft=Math.max(0,pan.sl-(e.clientX-pan.x));W.scrollTop=Math.max(0,pan.st-(e.clientY-pan.y))}},true);
+    W.scrollLeft=Math.max(0,pan.sl-(e.clientX-pan.x)*1.22);W.scrollTop=Math.max(0,pan.st-(e.clientY-pan.y)*1.22)}},true);
 const tu=e=>{
   const wasPan=pan&&T.size===1&&!pz;
   T.delete(e.pointerId);
   if(T.size<2)pz=null;
   if(!T.size){
-    if(wasPan&&(performance.now()-pan.lt)<120)startMom(pan.vx,pan.vy);
+    if(wasPan&&(performance.now()-pan.lt)<180)startMom(pan.vx,pan.vy);
     pan=null;
   }
 };
