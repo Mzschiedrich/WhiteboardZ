@@ -103,8 +103,9 @@ input[type=range]{accent-color:var(--acc)}
 #dbg{position:fixed;left:10px;bottom:10px;z-index:70;background:#000d;color:#fff;border-radius:12px;padding:10px 12px;font:11px/1.35 ui-monospace,monospace;max-width:340px}
 #dbg pre{margin:6px 0;white-space:pre-wrap}#dbg button{float:right;min-width:28px;min-height:28px;color:#fff}
 #wrap{display:flex}#sizer{margin:auto;flex:none;overflow:hidden}
-#stack{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;transform-origin:0 0}
-.slot{position:relative;flex:none;overflow:hidden;background:#fff;box-shadow:0 3px 16px #0003}
+#stack{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;transform-origin:0 0;will-change:transform}
+.row{display:flex;flex-direction:row;align-items:flex-start;gap:14px}
+.slot{position:relative;flex:none;overflow:hidden;background:#fff;box-shadow:0 3px 16px #0003;contain:layout style paint}
 .slot.act{box-shadow:0 0 0 3px #6cc4b0aa,0 4px 18px #0003}
 .st{position:relative;overflow:hidden;background-color:#fff;width:100%;height:100%}
 .st .sink,.st .sbg{position:absolute;left:0;top:0;width:100%;height:100%}.st .sink{overflow:hidden}
@@ -139,7 +140,7 @@ input[type=range]{accent-color:var(--acc)}
   <div id="bar">
     <button id="sbt" title="Seitenleiste ein/aus">☰ Projekte</button><input id="title" placeholder="Seitentitel" aria-label="Seitentitel">
     <i class="sp"></i><button id="tp">Werkzeuge</button><button id="aT">+ Text</button><button id="aI">+ Bild</button><button id="aP"></button>
-    <i class="sp"></i><button id="und" title="Einen Schritt zurück">↶ Zurück</button><button id="red" title="Einen Schritt vor">↷ Vor</button><button id="ps_b">Seite ▾</button><i class="sp"></i><button id="np">+ Neue Seite</button><i class="sp"></i><button id="zo" title="Verkleinern">−</button><button id="zv" title="Auf 100 % setzen">100%</button><button id="zi" title="Vergrößern">+</button><button id="zf" title="Ganze Seite anzeigen">⤢ Ganze Seite</button><button id="fp"></button>
+    <i class="sp"></i><button id="und" title="Einen Schritt zurück">↶ Zurück</button><button id="red" title="Einen Schritt vor">↷ Vor</button><button id="ps_b">Seite ▾</button><i class="sp"></i><button id="np">+ Neue Seite</button><button id="npr" title="Rechts daneben eine karierte Seite hinzufügen">⇥ + Kariert</button><i class="sp"></i><button id="zo" title="Verkleinern">−</button><button id="zv" title="Auf 100 % setzen">100%</button><button id="zi" title="Vergrößern">+</button><button id="zf" title="Ganze Seite anzeigen">⤢ Ganze Seite</button><button id="fp"></button>
   </div>
   <div id="wrap"><div id="sizer"><div id="stack"><div id="board"><svg id="ink"></svg></div></div></div>
     <div id="empty"><div>Lege links eine Seite an oder importiere Dateien<br>(Bilder, Text, Markdown, CSV oder ein Backup).</div></div>
@@ -180,7 +181,8 @@ let S={nodes:[],cur:null},tool='pen',tm;
 // --- Speicher (IndexedDB) ---
 const db=new Promise(r=>{try{const q=indexedDB.open('wb-notizbuch',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
 async function load(){const d=await db;if(!d)return;return new Promise(r=>{const q=d.transaction('s').objectStore('s').get('d');q.onsuccess=()=>r(q.result);q.onerror=()=>r()})}
-function save(){clearTimeout(ht);ht=setTimeout(hist,350);clearTimeout(tm);tm=setTimeout(async()=>{try{const d=await db;if(d)d.transaction('s','readwrite').objectStore('s').put(S,'d')}catch(e){toast('Speichern nicht möglich')}},300)}
+function save(){clearTimeout(ht);ht=setTimeout(()=>{requestIdleCallback?requestIdleCallback(hist,{timeout:800}):hist()},650);
+  clearTimeout(tm);tm=setTimeout(async()=>{try{const d=await db;if(d){const tx=d.transaction('s','readwrite');tx.objectStore('s').put(S,'d')}}catch(e){toast('Speichern nicht möglich')}},550)}
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2200)}
 const node=id=>S.nodes.find(n=>n.id==id),cur=()=>node(S.cur);
 function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -252,9 +254,9 @@ function smoothPts(p){const n=p.length;if(n<3)return p;
   return pass(pass(p))}
 function pathD(p){const s=smoothPts(p),n=s.length;if(n<2)return`M${s[0][0]} ${s[0][1]}l0 .01`;if(n==2)return`M${s[0][0]} ${s[0][1]}L${s[1][0]} ${s[1][1]}`;
   let d=`M${s[0][0]} ${s[0][1]}`;for(let i=1;i<n-1;i++){const m=mdp(s[i],s[i+1]);d+=`Q${s[i][0].toFixed(1)} ${s[i][1].toFixed(1)} ${m[0].toFixed(1)} ${m[1].toFixed(1)}`}return d+`L${s[n-1][0]} ${s[n-1][1]}`}
-function sm(p){const n=p.length;if(n<3)return p;const o=[p[0]];
+function sm(p){const n=p.length;if(n<3)return p;const step=n>180?2:n>90?3:4,o=[p[0]];
   for(let i=1;i<n-1;i++){const a=i==1?p[0]:mdp(p[i-1],p[i]),b=i==n-2?p[n-1]:mdp(p[i],p[i+1]),w=p[i][2]??1;
-    for(let t=1;t<=5;t++){const u=t/5,v=1-u;o.push([v*v*a[0]+2*v*u*p[i][0]+u*u*b[0],v*v*a[1]+2*v*u*p[i][1]+u*u*b[1],w])}}return o}
+    for(let t=1;t<=step;t++){const u=t/step,v=1-u;o.push([+(v*v*a[0]+2*v*u*p[i][0]+u*u*b[0]).toFixed(1),+(v*v*a[1]+2*v*u*p[i][1]+u*u*b[1]).toFixed(1),w])}}return o}
 function mkS(s){
   const m=s.t=='marker',w=m?s.w*3:s.w,at={stroke:s.c,'stroke-width':w,fill:'none','stroke-linecap':m?'square':'round','stroke-linejoin':'round'};
   if(m)at.opacity=.4;if(s.t=='bleistift')at.opacity=.7;
@@ -326,7 +328,7 @@ ink.onpointerdown=e=>{if(tool=='lasso')return lassoDown(e);if(tool=='era'||(pbn(
       s.pts.push(q);if(seg)el.appendChild(fl(l,q,s.w))
       if(Math.hypot(q[0]-anc[0],q[1]-anc[1])>3){anc=q;clearTimeout(tmr);tmr=setTimeout(tryStraight,480)}});
     if(shp)sched();
-    else if(!straight&&GL>0){if(seg){const l=s.pts[s.pts.length-1];if(!tail)tail=setA(N('line'),{});setA(tail,{x1:l[0],y1:l[1],x2:lastRaw[0],y2:lastRaw[1],'stroke-width':s.w*(l[2]||1)});el.appendChild(tail)}else{tailPt=lastRaw;sched()}}
+    else if(!straight&&GL>0){if(seg){const l=s.pts[s.pts.length-1];if(!tail){tail=setA(N('line'),{});el.appendChild(tail)}setA(tail,{x1:l[0],y1:l[1],x2:lastRaw[0],y2:lastRaw[1],'stroke-width':s.w*(l[2]||1)})}else{tailPt=lastRaw;sched()}}
     else if(!seg&&!straight)sched()};
   ink.onpointerup=ink.onpointercancel=()=>{clearTimeout(tmr);ink.onpointermove=ink.onpointerup=ink.onpointercancel=null;cancelDraw=null;cancelAnimationFrame(raf);
     if(!straight&&!shp&&GL>0){const l=s.pts[s.pts.length-1];if(Math.hypot(lastRaw[0]-l[0],lastRaw[1]-l[1])>.7){const q=[lastRaw[0],lastRaw[1]];if(l[2]!=null)q[2]=l[2];s.pts.push(q)}}
@@ -424,7 +426,7 @@ function expNode(n){const out=[],w=x=>{out.push(x);S.nodes.filter(y=>y.parent==x
 const nodeMenu=n=>[
   ['Mehrere auswählen',()=>startSel(n)],
   ['Umbenennen',async()=>{const v=await askText('Neuer Name',n.name);if(v){n.name=v;save();tree();show()}}],
-  ...(n.type=='page'?[['Neue Seite danach einfügen',()=>newPageDlg(n)],['Neue Seite davor einfügen',()=>newPageDlg(n,true)]]:[]),['Verschieben nach …',()=>move(n)],
+  ...(n.type=='page'?[['Neue Seite danach einfügen',()=>newPageDlg(n)],['Neue Seite davor einfügen',()=>newPageDlg(n,true)],['Rechts daneben (kariert)',()=>{S.cur=n.id;addPageRight()}]]:[]),['Verschieben nach …',()=>move(n)],
   ['Duplizieren',()=>{dup(n,n.parent,true);save();tree()}],
   [n.type=='page'?'Seite speichern (Datei)':'Ordner speichern (Datei)',()=>expNode(n)],
   ['Als PDF speichern',()=>exportPdf(n)],['Löschen',()=>del(n)]];
@@ -514,6 +516,20 @@ function newPageDlg(rf,before){const cp=rf||cur(),c={...cfg(cp&&cp.type=='page'?
   o.querySelector('.un').onclick=()=>make(base);o.querySelector('.ok').onclick=()=>make(c);o.querySelector('.no').onclick=()=>o.remove();
   ref();document.body.appendChild(o)}
 $('#np').onclick=()=>newPageDlg();
+function addPageRight(){const cp=cur();if(!cp||cp.type!='page')return toast('Wähle zuerst eine Seite');
+  const c=cfg(cp),fid=cp.parent||null;
+  const rowId=cp.row!=null?cp.row:uid();
+  if(cp.row==null){cp.row=rowId;cp.col=0}
+  const sibs=S.nodes.filter(n=>n.parent==fid&&n.type=='page'&&n.row===rowId);
+  const maxCol=sibs.reduce((m,x)=>Math.max(m,x.col||0),0);
+  const n=add('page',cp.name+' (Notizen)',fid,{row:rowId,col:maxCol+1,cfg:{pat:'grid',sz:c.sz,w:c.w,h:c.h}});
+  const idx=S.nodes.indexOf(cp);
+  S.nodes.splice(S.nodes.indexOf(n),1);
+  S.nodes.splice(idx+1,0,n);
+  S.cur=n.id;goTo=true;save();tree();show();
+  requestAnimationFrame(()=>{const a=stk.querySelector('.slot.act');if(a){W.scrollLeft=Math.max(0,a.offsetLeft*Z-16)}});
+  toast('Karierte Seite rechts hinzugefügt')}
+$('#npr').onclick=addPageRight;
 // --- Icons ---
 const IC={
 menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
@@ -654,7 +670,7 @@ function dbgUp(e){if(!dbgOn)return;const k=`${e.type} ${e.pointerType||''} b${e.
   if(dbgR)return;dbgR=requestAnimationFrame(()=>{dbgR=0;const p=$('#dbg pre');p&&(p.textContent=dbgL.map(x=>x.k+(x.n>1?' x'+x.n:'')).join('\n')+`\nKnopf erkannt: ${penHeld?'JA':'nein'}`)})}
 ['pointerdown','pointermove','pointerup','pointercancel','pointerover','pointerout','gotpointercapture','lostpointercapture','contextmenu','mousedown','mouseup','touchstart','touchend','touchcancel'].forEach(t=>addEventListener(t,dbgUp,true));
 // --- Alle Seiten eines Ordners untereinander ---
-const stk=$('#stack'),GAP=14,CL=(v,m)=>Math.max(0,Math.min(m,v));let SD={w:1240,h:1754},goTo=false,tapId=null,tapX=0,tapY=0,tapT=0;
+const stk=$('#stack'),GAP=14,CL=(v,m)=>Math.max(0,Math.min(m,v)),SCACHE=new Map();let SD={w:1240,h:1754},goTo=false,tapId=null,tapX=0,tapY=0,tapT=0;
 function patt(c){const L='#c9d4e0';return{img:c.pat=='grid'?`linear-gradient(${L} 1px,transparent 1px),linear-gradient(90deg,${L} 1px,transparent 1px)`:c.pat=='lined'?`linear-gradient(${L} 1px,transparent 1px)`:c.pat=='dots'?'radial-gradient(#9fb0c4 1.3px,transparent 1.7px)':'none',size:c.sz+'px '+c.sz+'px'}}
 function staticBoard(p){const c=cfg(p),d=document.createElement('div'),t=patt(c);d.className='st';d.style.backgroundImage=t.img;d.style.backgroundSize=t.size;
   if(p.bg){const i=document.createElement('img');i.src=p.bg;i.className='sbg';i.draggable=false;d.appendChild(i)}
@@ -662,9 +678,24 @@ function staticBoard(p){const c=cfg(p),d=document.createElement('div'),t=patt(c)
     if(it.kind=='img'){e.className='sit im';const im=document.createElement('img');im.src=it.src;im.style.cssText='width:100%;height:100%;object-fit:contain';e.appendChild(im)}else e.textContent=it.text;d.appendChild(e)});
   const sv=N('svg');sv.setAttribute('class','sink');p.strokes.forEach(s=>sv.appendChild(mkS(s)));d.appendChild(sv);return d}
 function renderStack(){const cp=cur(),pg=cp&&cp.type=='page'?cp:null,fid=cp?(pg?cp.parent:cp.id):null,kt=W.scrollTop,kl=W.scrollLeft;
-  stk.innerHTML='';const L=S.nodes.filter(n=>n.parent==fid&&n.type=='page');let w=0,h=0;
-  L.forEach((p,i)=>{const c=cfg(p),sl=document.createElement('div');sl.className='slot'+(p===pg?' act':'');sl.dataset.id=p.id;sl.style.width=c.w+'px';sl.style.height=c.h+'px';
-    sl.appendChild(p===pg?board:staticBoard(p));stk.appendChild(sl);w=Math.max(w,c.w);h+=c.h+(i?GAP:0)});
+  stk.innerHTML='';const L=S.nodes.filter(n=>n.parent==fid&&n.type=='page');
+  // Gruppieren nach row (Standard: 0); Seiten ohne row bekommen eine eigene Zeile
+  const rows=[];const map=new Map();
+  L.forEach((p,idx)=>{const rk=p.row!=null?p.row:('solo_'+p.id+'_'+idx);
+    if(!map.has(rk)){const arr=[];map.set(rk,arr);rows.push(arr)}
+    map.get(rk).push(p)});
+  rows.forEach(arr=>arr.sort((a,b)=>(a.col||0)-(b.col||0)));
+  let w=0,h=0;
+  rows.forEach((arr,ri)=>{const rw=document.createElement('div');rw.className='row';
+    let rowW=0,rowH=0;
+    arr.forEach((p,ci)=>{const c=cfg(p),sl=document.createElement('div');sl.className='slot'+(p===pg?' act':'');sl.dataset.id=p.id;sl.style.width=c.w+'px';sl.style.height=c.h+'px';
+      if(p===pg){sl.appendChild(board)}else{
+      const sig=(p.bg?'1':'0')+'|'+p.items.length+'|'+p.strokes.length+'|'+(p.strokes[p.strokes.length-1]?.pts?.length||0)+'|'+JSON.stringify(p.cfg||{});
+      let sb=SCACHE.get(p.id);
+      if(!sb||sb.sig!==sig){sb={sig,el:staticBoard(p)};SCACHE.set(p.id,sb)}
+      sl.appendChild(sb.el);}rw.appendChild(sl);
+      rowW+=c.w+(ci?GAP:0);rowH=Math.max(rowH,c.h)});
+    stk.appendChild(rw);w=Math.max(w,rowW);h+=rowH+(ri?GAP:0)});
   SD={w:w||300,h:h||200};stk.style.width=SD.w+'px';setZ(Z);W.scrollTop=kt;W.scrollLeft=kl;return L.length}
 function scrollActive(){const a=stk.querySelector('.slot.act');if(!a)return;W.scrollTop=a.offsetTop*Z;W.scrollLeft=Math.max(0,(a.offsetLeft+a.offsetWidth/2)*Z-W.clientWidth/2)}
 stk.addEventListener('pointerdown',e=>{const sl=e.target.closest('.slot');if(!sl||sl.classList.contains('act')||e.pointerType=='touch')return;
