@@ -154,7 +154,7 @@ input[type=range]{accent-color:var(--acc)}
     <small>Stiftart</small>
     <div class="g"><button data-k="kuli">Kuli</button><button data-k="fueller">Füller</button><button data-k="marker">Textmarker</button><button data-k="bleistift">Bleistift</button></div>
     <small>Formen</small>
-    <div class="g"><button data-s="line">Linie</button><button data-s="arrow">Pfeil</button><button data-s="rect">Rechteck</button><button data-s="ellipse">Kreis</button><button data-s="triangle">Dreieck</button><button data-s="diamond">Raute</button></div>
+    <div class="g"><button data-s="line">Linie</button><button data-s="arrow">Pfeil</button><button data-s="rect">Rechteck</button><button data-s="ellipse">Kreis</button><button data-s="triangle">Dreieck</button><button data-s="diamond">Raute</button><button data-s="parabola">Parabel</button></div>
     <small>Farbe</small>
     <div class="g" id="sw"></div>
     <input type="color" id="cc" aria-label="Eigene Farbe">
@@ -207,7 +207,7 @@ function tree(){const el=$('#tree');el.innerHTML='';
   el.ondrop=e=>{if(e.target!=el)return;const m=node(e.dataTransfer.getData('text'));if(m){m.parent=null;save();tree()}}}
 // --- Seite anzeigen ---
 const board=$('#board'),ink=$('#ink');
-function show(){lassoClear();const p=cur();const pg=p&&p.type=='page'?p:null;
+function show(){lassoClear();pClear();const p=cur();const pg=p&&p.type=='page'?p:null;
   board.querySelectorAll('.it').forEach(e=>e.remove());ink.innerHTML='';
   const np=renderStack();$('#empty').style.display=np?'none':'grid';$('#title').value=pg?pg.name:'';$('#title').disabled=!pg;
   if(!pg){bgSet(null);btns();if(goTo){goTo=false;scrollActive()}return}applyCfg(pg);pg.items.forEach(mk);pg.strokes.forEach(drawS);hist();btns();if(goTo){goTo=false;scrollActive()}}
@@ -226,18 +226,24 @@ function mk(it){const d=document.createElement('div');d.className='it'+(it.kind=
 function pos(){const w=$('#wrap'),a=stk.querySelector('.slot.act');return{x:Math.max(10,w.scrollLeft/Z-(a?a.offsetLeft:0)+60+Math.random()*80),y:Math.max(10,w.scrollTop/Z-(a?a.offsetTop:0)+60+Math.random()*80)}}
 function addItem(it){const p=cur();if(!p||p.type!='page')return toast('Wähle zuerst eine Seite');p.items.push(it);const d=mk(it);if(it.kind=='img')d.classList.add('sel');save()}
 // --- Zeichnen (mit One-Euro-Glättung, Druckdynamik & Stift-Abschluss) ---
-const SHP=['line','arrow','rect','ellipse','triangle','diamond'];
+const SHP=['line','arrow','rect','ellipse','triangle','diamond','parabola'];
 let GL=(()=>{try{const v=localStorage.getItem('wb-gl');return v==null?3:+v}catch(x){return 3}})(),WD=(()=>{const d={kuli:2,fueller:2,marker:2,bleistift:2,shape:2,era:6};try{Object.assign(d,JSON.parse(localStorage.getItem('wb-wd')||'{}'))}catch(x){}return d})(),EM='line',PK='kuli',SH='line',DS='solid',col='#1d2a31',mcol='#ffe600';
 const C1=['#1d2a31','#d62828','#f77f00','#2a9d4f','#1f7a8c','#0057b8','#7b2cbf','#8d5524'],C2=['#ffe600','#7cfc00','#ff6ec7','#00e5ff','#ffa500','#b388ff'];
 const wk=()=>tool=='era'?'era':tool=='shape'?'shape':PK,mark=()=>tool=='pen'&&PK=='marker',cc=()=>mark()?mcol:col,setC=c=>{if(mark())mcol=c;else col=c};
 const N=t=>document.createElementNS('http://www.w3.org/2000/svg',t);
 function setA(e,o){for(const k in o)e.setAttribute(k,o[k]);return e}
-function shapeD(t,a,b,w){const[x1,y1]=a,[x2,y2]=b,mx=(x1+x2)/2,my=(y1+y2)/2;
+function parabolaVertex(a,b,v){
+  if(v)return v;
+  const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;
+  return[+(mx-dy/L*Math.min(140,L*0.45)).toFixed(1),+(my+dx/L*Math.min(140,L*0.45)).toFixed(1)];
+}
+function shapeD(t,a,b,w,v){const[x1,y1]=a,[x2,y2]=b,mx=(x1+x2)/2,my=(y1+y2)/2;
   if(t=='line')return`M${x1} ${y1}L${x2} ${y2}`;
   if(t=='arrow'){const g=Math.atan2(y2-y1,x2-x1),L=12+w*2,f=k=>`${x2-L*Math.cos(g+k)} ${y2-L*Math.sin(g+k)}`;return`M${x1} ${y1}L${x2} ${y2}M${f(.45)}L${x2} ${y2}L${f(-.45)}`}
   if(t=='rect')return`M${x1} ${y1}H${x2}V${y2}H${x1}Z`;
   if(t=='ellipse'){const rx=Math.abs(x2-x1)/2,ry=Math.abs(y2-y1)/2;return`M${mx-rx} ${my}a${rx} ${ry} 0 1 0 ${2*rx} 0a${rx} ${ry} 0 1 0 ${-2*rx} 0`}
   if(t=='triangle')return`M${mx} ${y1}L${x2} ${y2}L${x1} ${y2}Z`;
+  if(t=='parabola'){const[vx,vy]=parabolaVertex(a,b,v);return`M${x1} ${y1}Q${vx} ${vy} ${x2} ${y2}`}
   return`M${mx} ${y1}L${x2} ${my}L${mx} ${y2}L${x1} ${my}Z`}
 const mdp=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
 const fl=(p,q,w)=>setA(N('line'),{x1:p[0],y1:p[1],x2:q[0],y2:q[1],'stroke-width':w*(q[2]||1)});
@@ -257,7 +263,7 @@ function mkS(s){
   if(s.t=='fueller'||(s.t!='marker'&&!SHP.includes(s.t)&&s.pts.some(q=>q[2]!=null))){
     e=setA(N('g'),{stroke:s.c,'stroke-linecap':'round',...(at.opacity?{opacity:at.opacity}:{})});
     const sp=sm(s.pts);for(let i=0;i<sp.length;i++)e.appendChild(fl(sp[Math.max(i-1,0)],sp[i],w));
-  }else if(SHP.includes(s.t)){const[a,b=a]=s.pts;e=setA(N('path'),{...at,d:shapeD(s.t,a,b,w)})}
+  }else if(SHP.includes(s.t)){const[a,b=a,v]=s.pts;e=setA(N('path'),{...at,d:shapeD(s.t,a,b,w,v)})}
   else e=setA(N('path'),{...at,d:pathD(s.pts)});
   if(m)e.style.mixBlendMode='multiply';
   return e}
@@ -310,7 +316,10 @@ ink.onpointerdown=e=>{if(tool=='lasso')return lassoDown(e);if(tool=='era'||(pbn(
   ink.onpointermove=m=>{if(penHeld&&m.pointerType=='pen'&&!shp){cancelDraw&&cancelDraw();return erase(m)}const L=m.getCoalescedEvents&&m.getCoalescedEvents();
     (L&&L.length?L:[m]).forEach(ev=>{const raw=sn(P(ev));lastRaw=raw;
       if(straight){lineTo(raw);return}
-      if(shp){s.pts[1]=raw;return}
+      if(shp){
+        if(k=='parabola'){s.pts[1]=raw;s.pts[2]=parabolaVertex(s.pts[0],raw)}
+        else s.pts[1]=raw;
+        return}
       let q=raw;if(GL>0)q=filt(raw,ev.timeStamp||performance.now());
       const l=s.pts[s.pts.length-1];if(Math.hypot(q[0]-l[0],q[1]-l[1])<1.1)return;
       if(seg){const f=pf(ev),sp=Math.max(.45,Math.min(1.4,1.5-Math.hypot(q[0]-l[0],q[1]-l[1])/14));q[2]=pw*(l[2]||1)+(1-pw)*(usePr&&f!=null?f:(k=='fueller'?sp:1))}
@@ -529,7 +538,7 @@ marker:'<path d="M4 13h16" stroke-width="8" opacity=".4" stroke-linecap="butt"/>
 bleistift:'<path d="M4 15c3-7 5 3 8-3s5 3 8-4" stroke-width="1.1" opacity=".65"/>',
 line:'<path d="M5 19L19 5"/>',arrow:'<path d="M5 19L19 5M10 5h9v9"/>',
 rect:'<rect x="4" y="6" width="16" height="12" rx="1"/>',ellipse:'<circle cx="12" cy="12" r="8"/>',
-triangle:'<path d="M12 4l9 16H3z"/>',diamond:'<path d="M12 3l9 9-9 9-9-9z"/>',
+triangle:'<path d="M12 4l9 16H3z"/>',diamond:'<path d="M12 3l9 9-9 9-9-9z"/>',parabola:'<path d="M4 5c4 14 12 14 16 0"/><circle cx="12" cy="15.5" r="1.8" fill="currentColor"/>',
 solid:'<path d="M4 12h16"/>',dashed:'<path d="M4 12h16" stroke-dasharray="4 3"/>',dotted:'<path d="M4 12h16" stroke-dasharray="0.1 4"/>',
 grid:'<path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/>',lined:'<path d="M4 7h16M4 12h16M4 17h16"/>',
 dots:'<path d="M7 7h.01M12 7h.01M17 7h.01M7 12h.01M12 12h.01M17 12h.01M7 17h.01M12 17h.01M17 17h.01" stroke-width="2.6"/>',
@@ -596,6 +605,8 @@ function polys(s){if(!SHP.includes(s.t))return[s.pts];const[a,b=a]=s.pts,[x1,y1]
   if(s.t=='rect')return[[a,[x2,y1],b,[x1,y2],a]];
   if(s.t=='ellipse'){const rx=Math.abs(x2-x1)/2,ry=Math.abs(y2-y1)/2,o=[];for(let i=0;i<=64;i++){const t=i/64*2*Math.PI;o.push([mx+rx*Math.cos(t),my+ry*Math.sin(t)])}return[o]}
   if(s.t=='triangle')return[[[mx,y1],[x2,y2],[x1,y2],[mx,y1]]];
+  if(s.t=='parabola'){const v=parabolaVertex(a,b,s.pts[2]),o=[];for(let i=0;i<=48;i++){const t=i/48,u=1-t;
+    o.push([u*u*x1+2*u*t*v[0]+t*t*x2,u*u*y1+2*u*t*v[1]+t*t*y2])}return[o]}
   return[[[mx,y1],[x2,my],[mx,y2],[x1,my],[mx,y1]]]}
 const hw=s=>s.w*(s.t=='marker'?3:1)/2,hitS=(s,x,y,r)=>polys(s).some(pl=>near(pl,x,y,r+hw(s)));
 function dens(pl,st){const o=[pl[0]];for(let i=1;i<pl.length;i++){const a=pl[i-1],b=pl[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/st);
@@ -757,7 +768,7 @@ function lsManip(e,P,mode){const B=LS.B,cx=B.x+B.w/2,cy=B.y+B.h/2,a0=P(e),M={tx:
 function lsCommit(M,cx,cy){const p=cur(),co=Math.cos(M.a),si=Math.sin(M.a),kAvg=(Math.abs(M.sx)+Math.abs(M.sy))/2;
   const xf=q=>{const dx=(q[0]-cx)*M.sx,dy=(q[1]-cy)*M.sy,o=[+(cx+dx*co-dy*si+M.tx).toFixed(1),+(cy+dx*si+dy*co+M.ty).toFixed(1)];if(q.length>2)o[2]=q[2];return o},out=[];
   LS.S.forEach(s=>{const i=p.strokes.indexOf(s);if(i<0)return;
-    const ns=(SHP.includes(s.t)&&(M.a!==0||M.sx<0||M.sy<0))?polys(s).map(pl=>({t:'kuli',c:s.c,w:+(s.w*kAvg).toFixed(2),d:s.d,pts:pl.map(xf)})):[{...s,w:+(s.w*kAvg).toFixed(2),pts:s.pts.map(xf)}];
+    const ns=(s.t=='parabola')?[{...s,w:+(s.w*kAvg).toFixed(2),pts:s.pts.map(xf)}]:(SHP.includes(s.t)&&(M.a!==0||M.sx<0||M.sy<0))?polys(s).map(pl=>({t:'kuli',c:s.c,w:+(s.w*kAvg).toFixed(2),d:s.d,pts:pl.map(xf)})):[{...s,w:+(s.w*kAvg).toFixed(2),pts:s.pts.map(xf)}];
     p.strokes.splice(i,1,...ns);out.push(...ns)});LS.S=out;
   LS.I.forEach(it=>{const ux=(it.x+it.w/2-cx)*M.sx,uy=(it.y+it.h/2-cy)*M.sy,nx=cx+ux*co-uy*si+M.tx,ny=cy+ux*si+uy*co+M.ty;
     it.w=+(it.w*Math.abs(M.sx)).toFixed(1);it.h=+(it.h*Math.abs(M.sy)).toFixed(1);it.x=+(nx-it.w/2).toFixed(1);it.y=+(ny-it.h/2).toFixed(1);
@@ -791,6 +802,29 @@ function lsAct(a){const p=cur();if(!p||p.type!='page')return;if(a=='close')retur
 const lsb=document.createElement('div');lsb.id='lsb';lsb.hidden=true;
 lsb.innerHTML=[['copy','Kopieren'],['cut','Ausschneiden'],['paste','Einfügen'],['flipH','Horizontal spiegeln'],['flipV','Vertikal spiegeln'],['trash','Löschen'],['close','Fertig']].map(([a,t])=>`<button data-a="${a}" title="${t}" aria-label="${t}"></button>`).join('');
 document.body.appendChild(lsb);lsb.querySelectorAll('button').forEach(b=>{b.innerHTML=ico(b.dataset.a);b.onclick=()=>lsAct(b.dataset.a)});
+
+// --- Parabel-Steuerpunkte (Bereiche verschieben & verzerren) ---
+let PSEL=null,PH_G=null;
+function pClear(){PH_G&&PH_G.remove();PH_G=null;PSEL=null}
+function pShow(s){pClear();if(!s||s.t!='parabola')return;PSEL=s;
+  const[a,b=a]=s.pts,v=parabolaVertex(a,b,s.pts[2]);s.pts=[a,b,v];
+  const g=N('g');g.id='pui';const sw=2/Z,r=9/Z;
+  g.appendChild(setA(N('path'),{d:`M${a[0]} ${a[1]}L${v[0]} ${v[1]}L${b[0]} ${b[1]}`,fill:'none',stroke:'#4ea191','stroke-width':sw,'stroke-dasharray':`${5/Z} ${4/Z}`}));
+  const mkPt=(pt,kind,fill)=>{const c=setA(N('circle'),{'data-p':kind,cx:pt[0],cy:pt[1],r:r,fill,stroke:'#1a2e2a','stroke-width':sw,style:'cursor:grab;pointer-events:all'});
+    c.onpointerdown=ev=>{ev.stopPropagation();try{c.setPointerCapture(ev.pointerId)}catch(x){}const pg=cur(),cfgP=cfg(pg),rect=ink.getBoundingClientRect();
+      c.onpointermove=m=>{const q=[+CL((m.clientX-rect.left)/Z,cfgP.w).toFixed(1),+CL((m.clientY-rect.top)/Z,cfgP.h).toFixed(1)];
+        if(kind=='a')s.pts[0]=q;else if(kind=='b')s.pts[1]=q;else s.pts[2]=q;
+        const old=SE.get(s);if(old){const n=mkS(s);old.replaceWith(n);SE.set(s,n)}pShow(s)};
+      c.onpointerup=c.onpointercancel=()=>{c.onpointermove=c.onpointerup=c.onpointercancel=null;save()}};return c};
+  g.appendChild(mkPt(a,'a','#ffffff'));
+  g.appendChild(mkPt(b,'b','#ffffff'));
+  g.appendChild(mkPt(v,'v','#4ea191'));
+  ink.appendChild(g);PH_G=g}
+ink.addEventListener('click',e=>{if(tool!='sel')return;const p=cur();if(!p||p.type!='page')return;
+  const targetEl=e.target.closest('path');if(!targetEl){pClear();return}
+  const stroke=p.strokes.find(s=>SE.get(s)===targetEl&&s.t=='parabola');
+  if(stroke)pShow(stroke);else pClear()});
+
 // Start
 (async()=>{const d=await load();if(d&&d.nodes)S=d;
   if(!S.nodes.length){const f=add('folder','Mein Notizbuch');const p=add('page','Erste Seite',f.id);p.items.push({id:uid(),kind:'text',x:60,y:60,w:300,h:130,text:'Willkommen! Lege Ordner und Seiten an, importiere Dateien, zeichne mit dem Stift oder füge Text und Bilder hinzu.'});S.cur=p.id;save()}
