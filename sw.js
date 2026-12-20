@@ -1,4 +1,4 @@
-const CACHE = 'wb-notizbuch-v27-lasso6';
+const CACHE = 'wb-notizbuch-v27-lasso7';
 const ASSETS = [
   './',
   './index.html',
