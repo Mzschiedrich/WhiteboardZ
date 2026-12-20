@@ -511,7 +511,7 @@ function newPageDlg(rf,before){const cp=rf||cur(),c={...cfg(cp&&cp.type=='page'?
   o.querySelector('#npn').value='Seite '+(S.nodes.filter(n=>n.parent==par&&n.type=='page').length+1);
   const val=k=>k=='fm'?c.w+'x'+c.h:c[k],ref=()=>o.querySelectorAll('[data-k] button').forEach(b=>b.classList.toggle('on',String(val(b.parentNode.dataset.k))==b.dataset.v));
   o.querySelectorAll('[data-k] button').forEach(b=>b.onclick=()=>{const k=b.parentNode.dataset.k,v=b.dataset.v;if(k=='fm'){[c.w,c.h]=v.split('x').map(Number)}else c[k]=k=='sz'?+v:v;ref()});
-  const make=cf=>{const n=add('page',o.querySelector('#npn').value||'Neue Seite',par);n.cfg={...cf};if(rf){S.nodes.splice(S.nodes.indexOf(n),1);const i=S.nodes.indexOf(rf);S.nodes.splice(before?i:i+1,0,n)}S.cur=n.id;goTo=true;o.remove();B.classList.remove('sbo');save();tree();show();if(!rf)$('#tree').scrollTop=1e6};
+  const make=cf=>{const n=add('page',o.querySelector('#npn').value||'Neue Seite',par);n.bg=null;n.cfg={...cf};SCACHE.clear();if(rf){S.nodes.splice(S.nodes.indexOf(n),1);const i=S.nodes.indexOf(rf);S.nodes.splice(before?i:i+1,0,n)}S.cur=n.id;goTo=true;o.remove();B.classList.remove('sbo');save();tree();show();if(!rf)$('#tree').scrollTop=1e6};
   const base={...cfg(cp&&cp.type=='page'?cp:null)};
   o.querySelector('.un').onclick=()=>make(base);o.querySelector('.ok').onclick=()=>make(c);o.querySelector('.no').onclick=()=>o.remove();
   ref();document.body.appendChild(o)}
@@ -522,7 +522,7 @@ function addPageRight(){const cp=cur();if(!cp||cp.type!='page')return toast('Wä
   if(cp.row==null){cp.row=rowId;cp.col=0}
   const sibs=S.nodes.filter(n=>n.parent==fid&&n.type=='page'&&n.row===rowId);
   const maxCol=sibs.reduce((m,x)=>Math.max(m,x.col||0),0);
-  const n=add('page',cp.name+' (Notizen)',fid,{row:rowId,col:maxCol+1,cfg:{pat:'grid',sz:c.sz,w:c.w,h:c.h}});
+  const n=add('page',cp.name+' (Notizen)',fid,{row:rowId,col:maxCol+1,bg:null,cfg:{pat:'grid',sz:c.sz,w:c.w,h:c.h}});SCACHE.clear();
   const idx=S.nodes.indexOf(cp);
   S.nodes.splice(S.nodes.indexOf(n),1);
   S.nodes.splice(idx+1,0,n);
@@ -587,7 +587,7 @@ const PJ='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',PW=
 const JS={};function loadJs(u){return JS[u]||(JS[u]=new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>{delete JS[u];no()};document.head.appendChild(e)}))}
 async function pdfLib(){await loadJs(PJ);if(!pdfjsLib.GlobalWorkerOptions.workerSrc){const t=await(await fetch(PW)).text();pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([t],{type:'text/javascript'}))}return pdfjsLib}
 function bgSet(p){let g=$('#bgi');if(!g){g=document.createElement('img');g.id='bgi';g.draggable=false;board.insertBefore(g,board.firstChild)}
-  if(p&&p.bg){if(g.getAttribute('data-k')!=p.id){g.src=p.bg;g.setAttribute('data-k',p.id)}g.style.display='block'}else{g.style.display='none';g.removeAttribute('src');g.removeAttribute('data-k')}}
+  if(p&&p.bg){if(g.getAttribute('data-k')!=p.id){g.src=p.bg;g.setAttribute('data-k',p.id)}g.style.display='block'}else{g.style.display='none';g.src='';g.removeAttribute('src');g.removeAttribute('data-k')}}
 async function importPdf(f,par){toast('PDF wird geladen …');
   try{const L=await pdfLib(),doc=await L.getDocument({data:await f.arrayBuffer()}).promise,fo=add('folder',f.name.replace(/\.pdf$/i,''),par);let first;
     for(let i=1;i<=doc.numPages;i++){toast(`Seite ${i} von ${doc.numPages} …`);const pg=await doc.getPage(i),sc=1240/pg.getViewport({scale:1}).width,v=pg.getViewport({scale:sc}),cv=document.createElement('canvas');
