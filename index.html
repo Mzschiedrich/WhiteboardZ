@@ -140,7 +140,7 @@ input[type=range]{accent-color:var(--acc)}
   <div id="bar">
     <button id="sbt" title="Seitenleiste ein/aus">☰ Projekte</button><input id="title" placeholder="Seitentitel" aria-label="Seitentitel">
     <i class="sp"></i><button id="tp">Werkzeuge</button><button id="aT">+ Text</button><button id="aI">+ Bild</button><button id="aP"></button>
-    <i class="sp"></i><button id="und" title="Einen Schritt zurück">↶ Zurück</button><button id="red" title="Einen Schritt vor">↷ Vor</button><button id="ps_b">Seite ▾</button><i class="sp"></i><button id="np">+ Neue Seite</button><button id="npr" title="Rechts daneben eine karierte Seite hinzufügen">⇥ + Kariert</button><i class="sp"></i><button id="zo" title="Verkleinern">−</button><button id="zv" title="Auf 100 % setzen">100%</button><button id="zi" title="Vergrößern">+</button><button id="zf" title="Ganze Seite anzeigen">⤢ Ganze Seite</button><button id="fp"></button>
+    <i class="sp"></i><button id="und" title="Einen Schritt zurück">↶ Zurück</button><button id="red" title="Einen Schritt vor">↷ Vor</button><button id="ps_b">Seite ▾</button><i class="sp"></i><button id="np">+ Neue Seite</button><button id="npr" title="Rechts daneben eine karierte Seite hinzufügen">⇥ + Kariert</button><i class="sp"></i><button id="cldS" title="In Cloud speichern">☁ ↑</button><button id="cldL" title="Aus Cloud laden">☁ ↓</button><button id="cldC" title="Cloud-URL & Token">⚙ Cloud</button><i class="sp"></i><button id="zo" title="Verkleinern">−</button><button id="zv" title="Auf 100 % setzen">100%</button><button id="zi" title="Vergrößern">+</button><button id="zf" title="Ganze Seite anzeigen">⤢ Ganze Seite</button><button id="fp"></button>
   </div>
   <div id="wrap"><div id="sizer"><div id="stack"><div id="board"><svg id="ink"></svg></div></div></div>
     <div id="empty"><div>Lege links eine Seite an oder importiere Dateien<br>(Bilder, Text, Markdown, CSV oder ein Backup).</div></div>
@@ -855,6 +855,42 @@ ink.addEventListener('click',e=>{if(tool!='sel')return;const p=cur();if(!p||p.ty
   const targetEl=e.target.closest('path');if(!targetEl){pClear();return}
   const stroke=p.strokes.find(s=>SE.get(s)===targetEl&&s.t=='parabola');
   if(stroke)pShow(stroke);else pClear()});
+
+// --- Cloud-Sync (Einzelnutzer: URL + Token) ---
+const CLD_K='wb-cloud-cfg';
+function cldCfg(){try{return JSON.parse(localStorage.getItem(CLD_K)||'{}')}catch(x){return{}}}
+function cldSaveCfg(o){try{localStorage.setItem(CLD_K,JSON.stringify(o))}catch(x){}}
+function cldHeaders(c){const h={'Content-Type':'application/json'};
+  if(c.token){h['Authorization']='Bearer '+c.token;h['X-Sync-Token']=c.token}return h}
+async function cldConfigDlg(){const c=cldCfg();
+  const o=document.createElement('div');o.id='ov';
+  o.innerHTML='<div><b>Cloud-Sync (URL & Token)</b>'
+   +'<small>Endpunkt-URL (PUT/POST zum Speichern, GET zum Laden)</small>'
+   +'<input id="cu" placeholder="https://…/notizbuch.json" aria-label="Cloud-URL">'
+   +'<small>Optionaler Token</small>'
+   +'<input id="ct" type="password" placeholder="Token (optional)" aria-label="Token">'
+   +'<div class="g"><button class="ok" title="Speichern">'+ico('check')+'</button><button class="no" title="Abbrechen">'+ico('close')+'</button></div></div>';
+  o.querySelector('#cu').value=c.url||'';o.querySelector('#ct').value=c.token||'';
+  const done=saveIt=>{if(saveIt){cldSaveCfg({url:o.querySelector('#cu').value.trim(),token:o.querySelector('#ct').value.trim()});toast('Cloud-Konfiguration gespeichert')}o.remove()};
+  o.querySelector('.ok').onclick=()=>done(true);o.querySelector('.no').onclick=()=>done(false);
+  document.body.appendChild(o)}
+async function cldPush(){const c=cldCfg();if(!c.url)return cldConfigDlg();
+  const payload={wb:1,updatedAt:new Date().toISOString(),nodes:S.nodes,cur:S.cur};
+  toast('Lade in Cloud hoch …');
+  try{let res=await fetch(c.url,{method:'PUT',headers:cldHeaders(c),body:JSON.stringify(payload)});
+    if(res.status==405||res.status==501)res=await fetch(c.url,{method:'POST',headers:cldHeaders(c),body:JSON.stringify(payload)});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    toast('In Cloud gespeichert')}catch(e){toast('Cloud-Speichern fehlgeschlagen: '+e.message)}}
+async function cldPull(){const c=cldCfg();if(!c.url)return cldConfigDlg();
+  toast('Lade aus Cloud …');
+  try{const res=await fetch(c.url,{method:'GET',headers:cldHeaders(c)});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const data=await res.json();
+    if(!data||!Array.isArray(data.nodes))return toast('Ungültiges Cloud-Format');
+    if(S.nodes.length&&!await askYes('Lokales Notizbuch durch Cloud-Stand ersetzen?'))return;
+    S={nodes:data.nodes,cur:data.cur||(data.nodes.find(n=>n.type=='page')?.id||null)};
+    SCACHE.clear();save();tree();show();toast('Aus Cloud geladen')}catch(e){toast('Cloud-Laden fehlgeschlagen: '+e.message)}}
+$('#cldC').onclick=cldConfigDlg;$('#cldS').onclick=cldPush;$('#cldL').onclick=cldPull;
 
 // Start
 (async()=>{const d=await load();if(d&&d.nodes)S=d;

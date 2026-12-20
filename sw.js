@@ -1,4 +1,4 @@
-const CACHE = 'wb-notizbuch-v27-lasso12-perf';
+const CACHE = 'wb-notizbuch-v27-lasso13-cloud';
 const ASSETS = [
   './',
   './index.html',
