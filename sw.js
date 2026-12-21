@@ -1,6 +1,6 @@
 // Service Worker für das Whiteboard-Notizbuch
 // Bei jeder Änderung an index.html die Versionsnummer erhöhen, damit Geräte neu laden.
-const VERSION = 'v29';
+const VERSION = 'v30';
 const CACHE = 'wb-notizbuch-' + VERSION;
 const CORE = [
   './',

@@ -489,7 +489,6 @@ function startMom(vx,vy){
 }
 W.addEventListener('pointerdown',e=>{if(e.pointerType=='touch'){stopMom();const sl=e.target.closest('.slot');tapId=sl&&!sl.classList.contains('act')?sl.dataset.id:null;tapX=e.clientX;tapY=e.clientY;tapT=Date.now()}if(e.pointerType!='touch'||e.target.closest('#rl,#pui'))return;
   const dr=tool=='pen'||tool=='shape'||tool=='lasso',blk=dr||tool=='era',fin=FP||hasPen;
-  if(!FP&&dr&&!hasPen)return;
   if(Date.now()-penT<800){e.stopPropagation();return}
   T.set(e.pointerId,[e.clientX,e.clientY]);if(blk&&fin)e.stopPropagation();
   if(T.size>=2){stopMom();e.stopPropagation();cancelDraw&&cancelDraw();const wr=W.getBoundingClientRect(),m=mp();pz={d:m.d,z:Z,bx:(W.scrollLeft+m.mx-wr.left)/Z,by:(W.scrollTop+m.my-wr.top)/Z,zooming:false};pan=null}
@@ -657,6 +656,7 @@ function eraser(e){const p=cur();if(!p||p.type!='page')return null;penArm=0;
   at(last[0],last[1]);
   return{move(ev){const q=P(ev);run(last,q);last=q},end(){if(ch)save()}}}
 function erase(e){const o=eraser(e);if(!o)return;try{ink.setPointerCapture(e.pointerId)}catch(x){}
+  cancelDraw=()=>{ink.onpointermove=ink.onpointerup=ink.onpointercancel=null;o.end();cancelDraw=null};
   ink.onpointermove=m=>{const L=m.getCoalescedEvents&&m.getCoalescedEvents();(L&&L.length?L:[m]).forEach(ev=>o.move(ev))};
   ink.onpointerup=ink.onpointercancel=()=>{ink.onpointermove=ink.onpointerup=ink.onpointercancel=null;o.end()}}
 A('[data-e]',b=>b.onclick=()=>{EM=b.dataset.e;tool='era';ui()});
@@ -799,6 +799,7 @@ function lassoDown(e){const p=cur();if(!p||p.type!='page')return;try{ink.setPoin
     if(a[0]>=B.x&&a[0]<=B.x+B.w&&a[1]>=B.y&&a[1]<=B.y+B.h)return lsManip(e,P,'mv');
     lassoClear()}
   const pts=[a],pl=setA(N('polyline'),{fill:'#4ea1911f',stroke:'#4ea191','stroke-width':2/Z,'stroke-dasharray':`${6/Z} ${4/Z}`});ink.appendChild(pl);
+  cancelDraw=()=>{ink.onpointermove=ink.onpointerup=ink.onpointercancel=null;pl.remove();cancelDraw=null};
   ink.onpointermove=m=>{const L=m.getCoalescedEvents&&m.getCoalescedEvents();(L&&L.length?L:[m]).forEach(ev=>pts.push(P(ev)));pl.setAttribute('points',pts.map(q=>q.join(',')).join(' '))};
   ink.onpointerup=ink.onpointercancel=()=>{ink.onpointermove=ink.onpointerup=ink.onpointercancel=null;pl.remove();if(pts.length<4)return;
     const pk=lassoPick(pts);if(!pk.S.length&&!pk.I.length)return toast('Nichts eingefangen');LS={...pk,B:null,g:null};lsRefresh()}}
