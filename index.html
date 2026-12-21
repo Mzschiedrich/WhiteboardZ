@@ -465,7 +465,8 @@ function fpUI(){const b=$('#fp');b.classList.toggle('on',FP);b.title=FP?'Finger 
 $('#fp').onclick=()=>{FP=!FP;try{localStorage.setItem('wb-fp',FP?'1':'0')}catch(x){}fpUI();toast(FP?'Finger verschiebt die Seite – nur der Stift schreibt':'Finger schreibt')};
 let hasPen=false,penT=0;
 addEventListener('pointerdown',e=>{if(e.pointerType=='pen'){hasPen=true;penT=Date.now()}},true);
-addEventListener('pointermove',e=>{if(e.pointerType=='pen')penT=Date.now()},true);
+addEventListener('pointermove',e=>{if(e.pointerType=='pen'&&(e.pressure>0||(e.buttons&1)))penT=Date.now()},true); // Schweben zählt nicht
+addEventListener('pointerup',e=>{if(e.pointerType=='pen')penT=Date.now()},true);
 let momId=0,momVx=0,momVy=0,momT=0;
 function stopMom(){if(momId){cancelAnimationFrame(momId);momId=0}momVx=momVy=0}
 function startMom(vx,vy){
@@ -489,7 +490,8 @@ function startMom(vx,vy){
 }
 W.addEventListener('pointerdown',e=>{if(e.pointerType=='touch'){stopMom();const sl=e.target.closest('.slot');tapId=sl&&!sl.classList.contains('act')?sl.dataset.id:null;tapX=e.clientX;tapY=e.clientY;tapT=Date.now()}if(e.pointerType!='touch'||e.target.closest('#rl,#pui'))return;
   const dr=tool=='pen'||tool=='shape'||tool=='lasso',blk=dr||tool=='era',fin=FP||hasPen;
-  if(Date.now()-penT<800){e.stopPropagation();return}
+  // Handballen-Sperre: nur solange der Stift aufliegt und ganz kurz danach (Schweben zählt nicht)
+  if((penDown&&Date.now()-penT<3000)||Date.now()-penT<150){e.stopPropagation();return}
   T.set(e.pointerId,[e.clientX,e.clientY]);if(blk&&fin)e.stopPropagation();
   if(T.size>=2){stopMom();e.stopPropagation();cancelDraw&&cancelDraw();const wr=W.getBoundingClientRect(),m=mp();pz={d:m.d,z:Z,bx:(W.scrollLeft+m.mx-wr.left)/Z,by:(W.scrollTop+m.my-wr.top)/Z,zooming:false};pan=null}
   else if((blk&&fin)||(tool=='sel'&&!e.target.closest('.it')))pan={x:e.clientX,y:e.clientY,sl:W.scrollLeft,st:W.scrollTop,lx:e.clientX,ly:e.clientY,lt:performance.now(),vx:0,vy:0}},true);
