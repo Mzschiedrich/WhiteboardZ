@@ -1,12 +1,13 @@
 // Service Worker für das Whiteboard-Notizbuch
 // Bei jeder Änderung an index.html die Versionsnummer erhöhen, damit Geräte neu laden.
-const VERSION = 'v31';
+const VERSION = 'v32';
 const CACHE = 'wb-notizbuch-' + VERSION;
 const CORE = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './icon.svg',
+  './icon-48.png',
+  './apple-touch-icon.png',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png'
